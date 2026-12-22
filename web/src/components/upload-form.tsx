@@ -1,22 +1,91 @@
 "use client";
+import { JobPreview } from "./preview";
+import type { Locale } from "@/lib/locales";
+import { z } from "zod";
 import { useState } from "react";
 
-export function UploadForm({ labels }: { labels: { upload: string; noUpload: string; queued: string; error: string } }): React.ReactElement {
+export function UploadForm({
+  labels,
+  locale,
+}: {
+  locale: Locale;
+  labels: { upload: string; noUpload: string; queued: string; error: string };
+}): React.ReactElement {
+  const [jobs, setJobs] = useState<string[]>([]);
   const [files, setFiles] = useState<FileList | null>(null);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
-  async function submit(event: React.FormEvent<HTMLFormElement>): Promise<void> {
+  async function submit(
+    event: React.FormEvent<HTMLFormElement>,
+  ): Promise<void> {
     event.preventDefault();
     if (!files?.length) return;
-    setBusy(true); setMessage("");
+    setBusy(true);
+    setMessage("");
+    const form = event.currentTarget;
     const body = new FormData();
     for (const file of Array.from(files)) body.append("files", file);
     try {
-      const response = await fetch("/api/conversions", { method: "POST", body });
-      setMessage(response.ok ? labels.queued : labels.error);
-      if (response.ok) setFiles(null);
-    } catch { setMessage(labels.error); }
-    finally { setBusy(false); }
+      const response = await fetch("/api/conversions", {
+        method: "POST",
+        body,
+      });
+      if (!response.ok) throw Error();
+      setJobs(
+        z
+          .object({ jobs: z.array(z.object({ id: z.string().uuid() })) })
+          .parse(await response.json())
+          .jobs.map((j) => j.id),
+      );
+      form.reset();
+      setFiles(null);
+    } catch {
+      setMessage(labels.error);
+    } finally {
+      setBusy(false);
+    }
   }
-  return <form className="upload-form" onSubmit={submit}><label className="drop-zone"><span className="upload-arrow">↑</span><strong>{files?.length ? Array.from(files).map((file) => file.name).join(", ") : labels.upload}</strong><span>{labels.noUpload}</span><input type="file" name="files" accept="application/pdf,.pdf" multiple required onChange={(event) => setFiles(event.target.files)} /></label><button className="button upload-button" disabled={busy || !files?.length}>{busy ? "Uploading…" : labels.upload}<span>↗</span></button><div className="upload-result" aria-live="polite">{message}</div></form>;
+  return (
+    <>
+      <form className="upload-form" onSubmit={submit}>
+        <label className="drop-zone">
+          <span className="upload-arrow">↑</span>
+          <strong>
+            {files?.length
+              ? Array.from(files)
+                  .map((file) => file.name)
+                  .join(", ")
+              : labels.upload}
+          </strong>
+          <span>{labels.noUpload}</span>
+          <input
+            type="file"
+            name="files"
+            accept="application/pdf,.pdf"
+            multiple
+            required
+            onChange={(event) => setFiles(event.target.files)}
+          />
+        </label>
+        <p className="my-2 text-xs">
+          {locale === "pt"
+            ? "Pré-visualização gratuita. O texto e, quando necessário, imagens das páginas são enviados à OpenAI."
+            : "Free preview. Text and, when needed, page images are sent to OpenAI."}
+        </p>
+        <button
+          className="button upload-button"
+          disabled={busy || !files?.length}
+        >
+          {busy ? "Uploading…" : labels.upload}
+          <span>↗</span>
+        </button>
+        <div className="upload-result" aria-live="polite">
+          {message}
+        </div>
+      </form>
+      {jobs.map((id) => (
+        <JobPreview key={id} id={id} locale={locale} />
+      ))}
+    </>
+  );
 }

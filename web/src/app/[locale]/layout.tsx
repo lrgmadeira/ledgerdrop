@@ -3,9 +3,8 @@ import { notFound } from "next/navigation";
 import { isLocale, locales, localeNames } from "@/lib/locales";
 import { messages } from "@/lib/messages";
 import "../globals.css";
+export const dynamic = "force-dynamic";
 
-export const dynamicParams = false;
-export function generateStaticParams(): Array<{ locale: string }> { return locales.map((locale) => ({ locale })); }
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
   const { locale: candidate } = await params;
   if (!isLocale(candidate)) return {};

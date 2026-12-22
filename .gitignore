@@ -14,3 +14,4 @@ __pycache__/
 job-data/
 *.xlsx
 *.csv
+*.tsbuildinfo

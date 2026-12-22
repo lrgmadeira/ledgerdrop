@@ -1,0 +1,49 @@
+name: LedgerDrop CI
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm install -g pnpm@11.25.0
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm lint
+      - run: pnpm build
+  extractor:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: extractor
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -r dev.txt
+      - run: python -m ruff check app tests
+      - run: python -m mypy app tests
+      - run: python -m pytest -q
+  containers:
+    runs-on: ubuntu-latest
+    env:
+      OPENAI_API_KEY: offline-ci
+      EXTRACTOR_SECRET: ci-only-00000000000000000000000000000
+    steps:
+      - uses: actions/checkout@v4
+      - run: cp .env.example .env
+      - run: docker compose config --quiet
+      - run: docker compose build web extractor
+      - run: docker compose up --wait --wait-timeout 180 web
+      - run: docker compose exec -T -e LEDGERDROP_CI=1 web node --import tsx checks/guest.ts
+      - run: docker compose up -d worker
+      - if: always()
+        run: docker compose down -v

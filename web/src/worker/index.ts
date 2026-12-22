@@ -1,44 +1,136 @@
-import { Worker, Job } from "bullmq";
-import { and, eq, lt } from "drizzle-orm";
-import { unlink } from "node:fs/promises";
-import path from "node:path";
+import { Worker } from "bullmq";
+import { and, eq, gt, inArray, lt } from "drizzle-orm";
+import { readdir, stat, unlink } from "node:fs/promises";
+import Redis from "ioredis";
+import { z } from "zod";
 import { db } from "@/db";
-import { conversionJobs, creditLedger, creditWallets } from "@/db/schema";
-import { connection } from "@/lib/queue";
+import { conversionJobs as jobs } from "@/db/schema";
+import { conversionQueue } from "@/lib/queue";
+import { previewSchema, storage } from "@/lib/preview";
 import { env } from "@/lib/env";
 
-interface ConversionPayload { jobId: string }
-const worker = new Worker<ConversionPayload>("conversion", async (job: Job<ConversionPayload>) => {
-  await db.update(conversionJobs).set({ status: "processing" }).where(and(eq(conversionJobs.id, job.data.jobId), eq(conversionJobs.status, "queued")));
-  const response = await fetch(new URL("/convert", env.EXTRACTOR_URL), { method: "POST", headers: { "Content-Type": "application/json", "X-Internal-Job": job.data.jobId }, body: JSON.stringify({ job_id: job.data.jobId }), signal: AbortSignal.timeout(120_000) });
-  if (!response.ok) throw new Error(`Extractor failed with ${response.status}`);
-  const result = await response.json() as { status: "completed" | "review_required"; reconciliation: Record<string, string | number | boolean | null>; output_file: string | null };
-  await db.update(conversionJobs).set({ status: result.status, reconciliation: result.reconciliation, resultStorageKey: result.output_file, completedAt: new Date() }).where(eq(conversionJobs.id, job.data.jobId));
-}, { connection, concurrency: 4, limiter: { max: 30, duration: 60_000 } });
-worker.on("failed", async (job) => {
-  if (job?.attemptsMade && job.attemptsMade >= (job.opts.attempts ?? 1)) {
-    await db.transaction(async (tx) => {
-      const [conversion] = await tx.select({ guestSessionId: conversionJobs.guestSessionId }).from(conversionJobs).where(eq(conversionJobs.id, job.data.jobId)).limit(1);
-      await tx.update(conversionJobs).set({ status: "failed", errorCode: "extraction_failed", completedAt: new Date() }).where(eq(conversionJobs.id, job.data.jobId));
-      if (!conversion?.guestSessionId) return;
-      const [wallet] = await tx.select({ id: creditWallets.id, balance: creditWallets.balance }).from(creditWallets).where(eq(creditWallets.guestSessionId, conversion.guestSessionId)).for("update").limit(1);
-      if (!wallet) return;
-      const balanceAfter = wallet.balance + 1;
-      await tx.update(creditWallets).set({ balance: balanceAfter, updatedAt: new Date() }).where(eq(creditWallets.id, wallet.id));
-      await tx.insert(creditLedger).values({ walletId: wallet.id, kind: "release", amount: 1, balanceAfter, idempotencyKey: `release:${job.data.jobId}`, sourceRef: job.data.jobId });
-    });
-  }
-});
-async function removeExpiredDocuments(): Promise<void> {
-  const expired = await db.select({ id: conversionJobs.id, storageKey: conversionJobs.storageKey, resultStorageKey: conversionJobs.resultStorageKey }).from(conversionJobs).where(lt(conversionJobs.expiresAt, new Date())).limit(100);
-  for (const job of expired) {
-    for (const key of [job.storageKey, job.resultStorageKey, `${job.id}.csv`]) {
-      if (key) await unlink(path.join("/var/lib/ledgerdrop/jobs", key)).catch(() => undefined);
+const secret = z.string().min(32).parse(process.env.EXTRACTOR_SECRET);
+const connection = new Redis(env.REDIS_URL, { maxRetriesPerRequest: null });
+const active = inArray(jobs.status, ["queued", "processing"]);
+const worker = new Worker<{ jobId: string }>(
+  "conversion",
+  async (job) => {
+    const id = z.string().uuid().parse(job.data.jobId);
+    const pending = and(eq(jobs.id, id), active);
+    const [claimed] = await db
+      .update(jobs)
+      .set({ status: "processing" })
+      .where(and(pending, gt(jobs.expiresAt, new Date())))
+      .returning({ id: jobs.id });
+    if (!claimed) return;
+    try {
+      const response = await fetch(new URL("/convert", env.EXTRACTOR_URL), {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: "Bearer " + secret,
+        },
+        body: JSON.stringify({ job_id: id }),
+        signal: AbortSignal.timeout(900000),
+      });
+      if (response.status === 422) {
+        const reason = z
+          .object({ detail: z.string().max(80) })
+          .safeParse(await response.json());
+        await db
+          .update(jobs)
+          .set({
+            status: "failed",
+            completedAt: new Date(),
+            errorCode: reason.success ? reason.data.detail : "Invalid PDF",
+          })
+          .where(pending);
+        await unlink(storage + "/" + id + ".pdf").catch(() => undefined);
+        return;
+      }
+      if (!response.ok) throw new Error("Extractor unavailable");
+      const result = previewSchema.parse(await response.json());
+      await db
+        .update(jobs)
+        .set({
+          status:
+            result.verification_status === "VERIFIED"
+              ? "completed"
+              : "review_required",
+          reconciliation: result,
+          resultStorageKey: result.transaction_count ? id + ".xlsx" : null,
+          completedAt: new Date(),
+        })
+        .where(pending);
+      await unlink(storage + "/" + id + ".pdf").catch(() => undefined);
+    } catch {
+      if (job.attemptsMade + 1 >= (job.opts.attempts ?? 1)) {
+        await db
+          .update(jobs)
+          .set({
+            status: "failed",
+            errorCode: "Extraction failed",
+            completedAt: new Date(),
+          })
+          .where(pending);
+      }
+      throw new Error("Conversion failed");
     }
-    await db.delete(conversionJobs).where(eq(conversionJobs.id, job.id));
+  },
+  { connection, concurrency: 2 },
+);
+worker.on("error", () => console.error("Queue unavailable"));
+
+async function maintain() {
+  const now = new Date();
+  const waiting = await db
+    .select({ id: jobs.id })
+    .from(jobs)
+    .where(and(active, gt(jobs.expiresAt, now)))
+    .limit(500);
+  for (const { id } of waiting) {
+    const queued = await conversionQueue.getJob(id);
+    if (!queued)
+      await conversionQueue.add("convert", { jobId: id }, { jobId: id });
+    else if (await queued.isFailed())
+      await db
+        .update(jobs)
+        .set({
+          status: "failed",
+          errorCode: "Extraction failed",
+          completedAt: now,
+        })
+        .where(and(eq(jobs.id, id), active));
+  }
+  const expired = await db
+    .select({ id: jobs.id })
+    .from(jobs)
+    .where(lt(jobs.expiresAt, now))
+    .limit(500);
+  const files = await readdir(storage);
+  for (const { id } of expired) {
+    for (const name of files.filter((name) => name.startsWith(id + ".")))
+      await unlink(storage + "/" + name);
+    await db.delete(jobs).where(eq(jobs.id, id));
+  }
+  for (const name of await readdir(storage)) {
+    const path = storage + "/" + name;
+    if (
+      (await stat(path)).mtimeMs <
+      Date.now() - env.DOCUMENT_RETENTION_DAYS * 86400000
+    )
+      await unlink(path);
   }
 }
-const cleanupTimer = setInterval(() => { void removeExpiredDocuments().catch((error: unknown) => console.error("document cleanup failed", error)); }, 60 * 60 * 1_000);
-async function shutdown(signal: string): Promise<void> { console.info(`worker stopping: ${signal}`); clearInterval(cleanupTimer); await worker.close(); await connection.quit(); process.exit(0); }
-process.on("SIGTERM", () => { void shutdown("SIGTERM"); });
-process.on("SIGINT", () => { void shutdown("SIGINT"); });
+async function schedule() {
+  try {
+    await maintain();
+  } catch {
+    console.error("Maintenance failed");
+  }
+  setTimeout(schedule, 60000);
+}
+void schedule();
+process.on("SIGTERM", () => {
+  void worker.close().then(() => process.exit(0));
+});

@@ -1,29 +1,86 @@
-import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
-import path from "node:path";
-import { cookies } from "next/headers";
-import { NextRequest, NextResponse } from "next/server";
-import { and, eq, gt } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
+import { NextRequest } from "next/server";
 import { db } from "@/db";
-import { conversionJobs, guestSessions } from "@/db/schema";
+import { creditLedger, creditWallets } from "@/db/schema";
+import { ownedJob } from "@/lib/session";
+import { storage, formats, suffix } from "@/lib/preview";
+import { z } from "zod";
 
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
-export async function GET(request: NextRequest, context: { params: Promise<{ id: string }> }): Promise<NextResponse> {
-  const { id } = await context.params;
-  if (!/^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(id)) return NextResponse.json({ error: "not_found" }, { status: 404 });
-  const token = (await cookies()).get("ld_guest")?.value;
-  if (!token || !/^[a-f0-9]{64}$/.test(token)) return NextResponse.json({ error: "not_found" }, { status: 404 });
-  const tokenHash = createHash("sha256").update(token).digest("hex");
-  const [session] = await db.select({ id: guestSessions.id }).from(guestSessions).where(and(eq(guestSessions.tokenHash, tokenHash), gt(guestSessions.expiresAt, new Date()))).limit(1);
-  if (!session) return NextResponse.json({ error: "not_found" }, { status: 404 });
-  const [job] = await db.select({ sourceName: conversionJobs.sourceName, status: conversionJobs.status, resultStorageKey: conversionJobs.resultStorageKey, expiresAt: conversionJobs.expiresAt }).from(conversionJobs).where(and(eq(conversionJobs.id, id), eq(conversionJobs.guestSessionId, session.id))).limit(1);
-  if (!job || !job.resultStorageKey || job.status === "failed" || job.expiresAt < new Date()) return NextResponse.json({ error: "not_found" }, { status: 404 });
-  const format = request.nextUrl.searchParams.get("format") === "csv" ? "csv" : "xlsx";
-  const key = format === "csv" ? `${id}.csv` : job.resultStorageKey;
-  const filenameBase = job.sourceName.replace(/\.pdf$/i, "").replace(/[^\p{L}\p{N}._-]/gu, "_").slice(0, 100) || "ledgerdrop-export";
-  try {
-    const bytes = await readFile(path.join("/var/lib/ledgerdrop/jobs", key));
-    return new NextResponse(bytes, { headers: { "Content-Type": format === "csv" ? "text/csv; charset=utf-8" : "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "Content-Disposition": `attachment; filename="${filenameBase}.${format}"; filename*=UTF-8''${encodeURIComponent(`${filenameBase}.${format}`)}`, "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" } });
-  } catch { return NextResponse.json({ error: "export_unavailable" }, { status: 410 }); }
+type Context = { params: Promise<{ id: string }> };
+async function download(req: NextRequest, ctx: Context, unlock: boolean) {
+  if (unlock && req.headers.get("origin") !== process.env.APP_URL)
+    return new Response(null, { status: 403 });
+  const { id } = await ctx.params;
+  const job = await ownedJob(id);
+  const format = z
+    .enum(formats)
+    .safeParse(req.nextUrl.searchParams.get("format") ?? "xlsx");
+  if (
+    !format.success ||
+    !job?.guestSessionId ||
+    !job.resultStorageKey ||
+    !["completed", "review_required"].includes(job.status)
+  )
+    return new Response(null, { status: 404 });
+  const guest = job.guestSessionId;
+  const file = job.id + suffix(format.data);
+  const read = () => readFile(storage + "/" + file).catch(() => null);
+  const allowed = await db.transaction(async (tx) => {
+    const [wallet] = await tx
+      .select()
+      .from(creditWallets)
+      .where(eq(creditWallets.guestSessionId, guest))
+      .for("update");
+    if (!wallet) return false;
+    const key = "unlock:" + job.id;
+    const [paid] = await tx
+      .select({ id: creditLedger.id })
+      .from(creditLedger)
+      .where(
+        and(
+          eq(creditLedger.walletId, wallet.id),
+          eq(creditLedger.idempotencyKey, key),
+        ),
+      );
+    if (paid) return read();
+    if (!unlock || wallet.balance < 1) return false;
+    const bytes = await read();
+    if (!bytes) return null;
+    const balance = wallet.balance - 1;
+    await tx
+      .update(creditWallets)
+      .set({ balance, updatedAt: new Date() })
+      .where(eq(creditWallets.id, wallet.id));
+    await tx
+      .insert(creditLedger)
+      .values({
+        walletId: wallet.id,
+        kind: "reservation",
+        amount: -1,
+        balanceAfter: balance,
+        idempotencyKey: key,
+        sourceRef: job.id,
+      });
+    return bytes;
+  });
+  if (allowed === null) return new Response(null, { status: 410 });
+  if (!allowed)
+    return Response.json({ error: "payment_required" }, { status: 402 });
+  return new Response(allowed, {
+    headers: {
+      "Cache-Control": "private, no-store",
+      "Content-Disposition": 'attachment; filename="' + file + '"',
+      "Content-Type":
+        format.data === "xlsx"
+          ? "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+          : "text/csv; charset=utf-8",
+    },
+  });
+}
+export function GET(req: NextRequest, ctx: Context) {
+  return download(req, ctx, false);
+}
+export function POST(req: NextRequest, ctx: Context) {
+  return download(req, ctx, true);
 }

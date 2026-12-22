@@ -1,26 +1,16 @@
-FROM node:22-alpine AS deps
+FROM node:24-bookworm-slim AS build
 WORKDIR /app
-COPY package*.json ./
-RUN npm install --no-audit --no-fund
-
-FROM node:22-alpine AS builder
-WORKDIR /app
-COPY --from=deps /app/node_modules ./node_modules
+RUN npm install -g pnpm@11.25.0
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+RUN pnpm install --frozen-lockfile
 COPY . .
-RUN npm run build
+ENV NEXT_TELEMETRY_DISABLED=1
+RUN pnpm build
 
-FROM node:22-alpine AS runner
-ENV NODE_ENV=production
+FROM node:24-bookworm-slim
 WORKDIR /app
-RUN addgroup -S app && adduser -S app -G app && mkdir -p /var/lib/ledgerdrop/jobs && chown -R app:app /var/lib/ledgerdrop
-COPY --from=builder --chown=app:app /app/.next ./.next
-COPY --from=builder --chown=app:app /app/public ./public
-COPY --from=builder --chown=app:app /app/node_modules ./node_modules
-COPY --from=builder --chown=app:app /app/package.json ./package.json
-COPY --from=builder --chown=app:app /app/server.js ./server.js
-COPY --from=builder --chown=app:app /app/drizzle.config.ts ./drizzle.config.ts
-COPY --from=builder --chown=app:app /app/drizzle ./drizzle
-COPY --from=builder --chown=app:app /app/src ./src
-USER app
-EXPOSE 3000
-CMD ["sh", "-c", "node server.js & node_modules/.bin/tsx src/worker/index.ts & wait -n"]
+RUN mkdir -p /var/lib/ledgerdrop/jobs && chown node:node /var/lib/ledgerdrop/jobs && chmod 700 /var/lib/ledgerdrop/jobs
+COPY --from=build /app ./
+ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1
+USER node
+CMD ["node","server.js"]

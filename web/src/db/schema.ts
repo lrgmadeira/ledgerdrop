@@ -1,3 +1,4 @@
+import type {Preview} from "@/lib/preview";
 import { pgTable, pgEnum, uuid, text, varchar, integer, bigint, numeric, boolean, timestamp, jsonb, index, uniqueIndex, check } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 
@@ -32,7 +33,7 @@ export const conversionJobs = pgTable("conversion_jobs", {
   status: jobStatus("status").notNull().default("queued"), sourceName: varchar("source_name", { length: 255 }).notNull(),
   sourceMime: varchar("source_mime", { length: 100 }).notNull(), sourceBytes: integer("source_bytes").notNull(),
   storageKey: varchar("storage_key", { length: 256 }).notNull().unique(), resultStorageKey: varchar("result_storage_key", { length: 256 }),
-  errorCode: varchar("error_code", { length: 80 }), reconciliation: jsonb("reconciliation").$type<Record<string, string | number | boolean | null>>(),
+  errorCode: varchar("error_code", { length: 80 }), reconciliation: jsonb("reconciliation").$type<Preview>(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(), completedAt: timestamp("completed_at", { withTimezone: true }),
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
 }, (table) => [index("conversion_jobs_owner_created_idx").on(table.userId, table.createdAt), index("conversion_jobs_status_idx").on(table.status)]);

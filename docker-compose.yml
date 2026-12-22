@@ -1,9 +1,11 @@
 name: ledgerdrop
 services:
   web:
+    image: ledgerdrop-web:local
+    command: ["sh", "-c", "node_modules/.bin/tsx src/db/migrate.ts && exec node server.js"]
     build:
       context: ./web
-    environment:
+    environment: &web-env
       NODE_ENV: production
       DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL in .env}
       REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
@@ -29,9 +31,28 @@ services:
       timeout: 5s
       retries: 3
     restart: unless-stopped
+  worker:
+    image: ledgerdrop-web:local
+    command: ["node_modules/.bin/tsx", "src/worker/index.ts"]
+    depends_on:
+      web: { condition: service_healthy }
+    environment:
+      <<: *web-env
+      EXTRACTOR_SECRET: ${EXTRACTOR_SECRET:?Set EXTRACTOR_SECRET}
+      STRIPE_SECRET_KEY: ""
+      STRIPE_WEBHOOK_SECRET: ""
+    volumes:
+      - job-data:/var/lib/ledgerdrop/jobs
+    restart: unless-stopped
   extractor:
+    mem_limit: 2g
     build: ./extractor
     environment:
+      OPENAI_API_KEY: ${OPENAI_API_KEY:?Set OPENAI_API_KEY}
+      EXTRACTOR_SECRET: ${EXTRACTOR_SECRET:?Set EXTRACTOR_SECRET}
+      TEXT_MODEL: ${TEXT_MODEL:-gpt-4o-mini}
+      VISION_MODEL: ${VISION_MODEL:-gpt-4o-mini}
+      PDF_MAX_PAGES: ${PDF_MAX_PAGES:-30}
       JOB_DATA_DIR: /var/lib/ledgerdrop/jobs
       UPLOAD_MAX_BYTES: ${UPLOAD_MAX_BYTES:-20971520}
     volumes:
