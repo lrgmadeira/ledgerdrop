@@ -59,6 +59,15 @@ jobs:
       - run: docker compose --env-file .env.production run --rm --no-deps caddy caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
       - run: docker compose --env-file .env.production build web extractor
       - run: docker compose --env-file .env.production up --wait --wait-timeout 180 web
+      - name: Verify non-root budget reservation on the production volume
+        run: |
+          docker compose --env-file .env.production exec -T extractor python - <<'PY'
+          import os
+          from app.metering import Reservation
+          assert os.getuid() != 0 and os.environ["BUDGET_DB"]
+          reservation = Reservation(os.environ["TEXT_MODEL"])
+          reservation.change(-reservation.reserved)
+          PY
       - run: docker compose --env-file .env.production exec -T -e LEDGERDROP_CI=1 web node --import tsx checks/guest.ts
       - run: docker compose --env-file .env.production up --wait --wait-timeout 180 worker watchdog
       - run: docker compose --env-file .env.production exec -T watchdog node --import tsx src/worker/watchdog.ts --check
