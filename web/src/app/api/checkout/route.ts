@@ -1,3 +1,4 @@
+import { experiment } from "@/lib/experiment";
 import { track } from "@/lib/attribution";
 import { NextRequest, NextResponse } from "next/server";
 import { and, eq } from "drizzle-orm";
@@ -30,6 +31,16 @@ export async function POST(req: NextRequest) {
   if (!code.success || !isLocale(locale))
     return new Response(null, { status: 400 });
   const plan = plans[code.data];
+  const offer = experiment(req.cookies.get("ld_price")?.value);
+  const quotedCents = code.data === "PACK_50" ? offer.cents : plan.cents;
+  if (
+    code.data === "PACK_50" &&
+    form.has("entry_quote") &&
+    String(quotedCents) !== form.get("entry_quote")
+  )
+    return new Response("Price changed. Reload before checkout.", {
+      status: 409,
+    });
   if (
     process.env.NODE_ENV === "production" &&
     (!process.env.MAIL_FROM ||
@@ -73,13 +84,14 @@ export async function POST(req: NextRequest) {
     return new Response("Billing unavailable", { status: 503 });
   try {
     const client = stripe();
-    const price = priceFor(code.data);
-    validatePrice(await client.prices.retrieve(price), code.data);
+    const price = priceFor(code.data, offer.variant);
+    validatePrice(await client.prices.retrieve(price), code.data, quotedCents);
     const metadata = {
       product: "ledgerdrop",
       conversion_job_id: jobId,
       guest_session_id: guest.id,
       plan_code: code.data,
+      price_variant: offer.variant ?? "off",
     };
     const key = createHash("sha256")
       .update(
@@ -88,6 +100,7 @@ export async function POST(req: NextRequest) {
           jobId,
           code.data,
           price,
+          offer.variant,
           locale,
           Math.floor(Date.now() / 60000),
         ]),
@@ -134,6 +147,8 @@ export async function POST(req: NextRequest) {
           userId: guest.userId,
           jobId: jobId || null,
           plan: code.data,
+          priceVariant: offer.variant,
+          quotedCents,
           price,
         })
         .onConflictDoNothing();
@@ -143,6 +158,8 @@ export async function POST(req: NextRequest) {
         session.id,
         guest.id,
         jobId ? "pdf_uploaded:" + jobId : undefined,
+        {},
+        offer,
       );
     });
     return NextResponse.redirect(session.url, 303);

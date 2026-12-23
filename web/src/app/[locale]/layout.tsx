@@ -1,3 +1,6 @@
+import { cookies } from "next/headers";
+import { EntryPrice } from "@/components/plans";
+import { experiment } from "@/lib/experiment";
 import { Help } from "@/components/help";
 import Link from "next/link";
 import { guidance } from "@/lib/guidance";
@@ -43,7 +46,11 @@ export default async function LocaleLayout({
   return (
     <html lang={locale}>
       <body>
-        {children}
+        <EntryPrice
+          cents={experiment((await cookies()).get("ld_price")?.value).cents}
+        >
+          {children}
+        </EntryPrice>
         <footer className="shell pb-6">
           <Link className="text-sm underline" href={`/${locale}/privacy`}>
             {guidance[locale].privacy}

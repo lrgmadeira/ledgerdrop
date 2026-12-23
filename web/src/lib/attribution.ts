@@ -1,4 +1,5 @@
 import { and, eq, gt } from "drizzle-orm";
+import type { experiment } from "./experiment";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { Tx } from "./wallet";
@@ -41,7 +42,12 @@ export const landing = z.object({
   market: z.string().length(2).optional().catch(undefined),
 });
 type Event = typeof events.$inferInsert;
-export async function capture(tx: Tx, guest: string, input: unknown) {
+export async function capture(
+  tx: Tx,
+  guest: string,
+  input: unknown,
+  offer?: ReturnType<typeof experiment>,
+) {
   const p = landing.parse(input);
   const bank = bankIndex.get(p.landing_bank_slug ?? "");
   const country = countries.find((c) => c === p.market) ?? bank?.country;
@@ -56,11 +62,14 @@ export async function capture(tx: Tx, guest: string, input: unknown) {
     !p.utm_campaign &&
     !p.gclid &&
     prior?.e.consentedAt &&
+    prior.e.priceVariant === (offer?.variant ?? null) &&
     (prior.e.source || prior.e.campaign || prior.e.gclid);
   const [event] = await tx
     .insert(events)
     .values({
       guestSessionId: guest,
+      priceVariant: offer?.variant ?? null,
+      experimentVisitor: offer?.visitor ?? null,
       eventKey: "page_view:" + randomUUID(),
       kind: "page_view",
       country: country ?? null,
@@ -90,6 +99,8 @@ export async function revoke(tx: Tx, guest: string) {
     .update(events)
     .set({
       consentedAt: null,
+      priceVariant: null,
+      experimentVisitor: null,
       gclid: null,
       term: null,
       guestSessionId: null,
@@ -131,6 +142,7 @@ export async function track(
   guest: string | null,
   sourceKey?: string,
   metrics: Metrics = {},
+  offer?: ReturnType<typeof experiment>,
 ) {
   const [parent] = sourceKey
     ? await tx.select().from(events).where(eq(events.eventKey, sourceKey))
@@ -150,6 +162,8 @@ export async function track(
   const attribution = parent?.consentedAt
     ? {
         guestSessionId: parent.guestSessionId,
+        priceVariant: offer ? offer.variant : parent.priceVariant,
+        experimentVisitor: offer ? offer.visitor : parent.experimentVisitor,
         source: parent.source,
         medium: parent.medium,
         campaign: parent.campaign,

@@ -60,7 +60,7 @@ test("Stripe billing and passwordless authentication", async (t) => {
   const { capture, track, recordUsage, revoke } = await import(
     "../src/lib/attribution"
   );
-  const { report, offline } = await import("../src/lib/report");
+  const { report, offline, variantReport } = await import("../src/lib/report");
   const bounds: [Date, Date] = [new Date(0), new Date("2100-01-01")];
   await t.test(
     "catalog sync is idempotent and all localized rows are published",
@@ -80,16 +80,26 @@ test("Stripe billing and passwordless authentication", async (t) => {
     },
   );
   await db.transaction(async (tx) => {
-    await capture(tx, guest, {
-      locale: "pt",
-      utm_source: "google",
-      utm_medium: "cpc",
-      utm_campaign: "ld-pt-pt",
-      utm_term: "extrato pdf",
-      landing_bank_slug: "caixa-geral-de-depositos",
-      gclid: "click123",
-    });
-    await capture(tx, guest, { locale: "en" });
+    await capture(
+      tx,
+      guest,
+      {
+        locale: "pt",
+        utm_source: "google",
+        utm_medium: "cpc",
+        utm_campaign: "ld-pt-pt",
+        utm_term: "extrato pdf",
+        landing_bank_slug: "caixa-geral-de-depositos",
+        gclid: "click123",
+      },
+      { variant: "A", visitor: "1".repeat(64), cents: 900 },
+    );
+    await capture(
+      tx,
+      guest,
+      { locale: "en" },
+      { variant: "A", visitor: "1".repeat(64), cents: 900 },
+    );
     await track(tx, "pdf_uploaded", job, guest);
     for (let i = 0; i < 2; i++)
       await recordUsage(tx, job, {
@@ -230,6 +240,23 @@ test("Stripe billing and passwordless authentication", async (t) => {
       assert.equal(bank?.tax_eur, "2.07");
       assert.equal(bank?.llm_usd, "0.019500000");
       assert.equal(bank?.net_eur, "7.58");
+      assert.ok(events.rows.every((r) => r.price_variant === "A"));
+      const variants = await variantReport(
+        pool,
+        bounds,
+        [
+          {
+            country: "PT",
+            bank: "caixa-geral-de-depositos",
+            campaign: "ld-pt-pt",
+            adSpendCents: 100,
+            stripeFeesCents: 40,
+          },
+        ],
+        "0.90",
+      );
+      assert.equal(variants[0]?.net_per_visitor_eur, "7.5800");
+      assert.equal(variants[1]?.net_per_visitor_eur, "");
       const data = await offline(pool, bounds, "Purchase");
       assert.match(data, /click123/);
       assert.ok(data.includes('"11.07","EUR"'));
@@ -353,6 +380,37 @@ test("Stripe billing and passwordless authentication", async (t) => {
         200,
       );
       assert.ok(!(await accountant(uid)));
+    },
+  );
+  await t.test(
+    "variant B price is locked even if the experiment ends before payment",
+    async () => {
+      await pool.query(
+        "insert into checkouts(id,guest_id,plan,price,quoted_cents,price_variant) values('cs_b',$1,'PACK_50','price_b',1350,'B')",
+        [guest],
+      );
+      const variant = {
+        ...payment,
+        id: "cs_b",
+        payment_intent: "pi_b",
+        amount_total: 1350,
+        total_details: { amount_tax: 0 },
+        metadata: {
+          ...payment.metadata,
+          conversion_job_id: "",
+          price_variant: "B",
+        },
+      };
+      assert.equal(await send("evt_b", variant), 503);
+      assert.equal(
+        await send("evt_b", { ...variant, amount_subtotal: 1350 }),
+        200,
+      );
+      assert.equal(
+        await send("evt_b2", { ...variant, amount_subtotal: 1350 }),
+        200,
+      );
+      assert.deepEqual(await balances(), [50, -7, 7, 2500, 2500, 50]);
     },
   );
   await t.test(

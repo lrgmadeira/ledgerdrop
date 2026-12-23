@@ -1,11 +1,16 @@
 import { protectLogs } from "@/lib/logging.mjs";
-import { meterJob, purgeExpired } from "@/lib/artifacts";
+import {
+  meterJob,
+  purgeExpired,
+  incident,
+  discardSource,
+} from "@/lib/artifacts";
 
 protectLogs();
 import { failJob } from "@/lib/wallet";
 import { Worker } from "bullmq";
 import { and, eq, gt, inArray, lt, isNull, isNotNull } from "drizzle-orm";
-import { writeFile, rename, unlink } from "node:fs/promises";
+import { writeFile, rename } from "node:fs/promises";
 import Redis from "ioredis";
 import { z } from "zod";
 import { db } from "@/db";
@@ -57,6 +62,12 @@ const worker = new Worker<{ jobId: string }>(
           ),
         ),
       });
+      if (response.status === 429) {
+        await incident("api_budget_blocked");
+        await failJob(id, "Extraction failed");
+        await discardSource(id);
+        return;
+      }
       if (response.status === 422) {
         const reason = z
           .object({ detail: z.string().max(80) })
@@ -67,13 +78,15 @@ const worker = new Worker<{ jobId: string }>(
             ? "Password-protected PDF"
             : "Invalid PDF",
         );
-        await unlink(basePath(id) + ".pdf").catch(() => undefined);
+        await discardSource(id);
         return;
       }
       if (!response.ok) throw new Error("Extractor unavailable");
       const result = previewSchema.parse(await response.json());
-      if (result.preview_only === Boolean(claimed.unlockedAt))
+      if (result.preview_only === Boolean(claimed.unlockedAt)) {
+        await incident("privacy_failure");
         throw Error("Stage mismatch");
+      }
       if (!result.preview_only && !result.transaction_count) {
         await failJob(id, "No transactions");
         return;
@@ -106,8 +119,7 @@ const worker = new Worker<{ jobId: string }>(
             },
           });
       });
-      if (!result.preview_only)
-        await unlink(basePath(id) + ".pdf").catch(() => undefined);
+      if (!result.preview_only) await discardSource(id);
     } catch {
       if (job.attemptsMade + 1 >= (job.opts.attempts ?? 1)) {
         await failJob(id, "Extraction failed");
@@ -141,12 +153,16 @@ async function schedule() {
   const now = Date.now();
   const sweep = now - lastSweep >= 300000;
   try {
-    await purgeExpired(new Date(now), sweep);
+    await purgeExpired(new Date(now), sweep).catch(() =>
+      incident("purge_failure"),
+    );
     if (sweep) {
       await db
         .update(events)
         .set({
           gclid: null,
+          experimentVisitor: null,
+          priceVariant: null,
           term: null,
           guestSessionId: null,
           consentedAt: null,
@@ -155,6 +171,7 @@ async function schedule() {
       lastSweep = now;
     }
     await recover();
+    await writeFile("/tmp/heartbeat", "ok");
   } catch {
     console.error("Maintenance failed");
   }

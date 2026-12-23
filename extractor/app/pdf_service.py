@@ -11,9 +11,12 @@ import pdfplumber
 import pypdfium2 as pdfium
 from pypdf import PdfReader
 
+from app.metering import Receipt, Reservation
 from app.models import Page, Result
 from app.reconcile import reconcile
 
+current_page: ContextVar[int] = ContextVar("current_page", default=1)
+source_kinds: ContextVar[list[bool] | None] = ContextVar("source_kinds", default=None)
 expires_at: ContextVar[float | None] = ContextVar("expires_at", default=None)
 usage_file: ContextVar[Path | None] = ContextVar("usage_file", default=None)
 JOB_DATA_DIR = Path(os.getenv("JOB_DATA_DIR", "/var/lib/ledgerdrop/jobs"))
@@ -84,12 +87,15 @@ def extract(words: str | None, png: bytes | None) -> Page:
     target = usage_file.get()
     if deadline and (time.time() >= deadline or (target and not target.parent.is_dir())):
         raise InvalidPDF("Expired PDF.")
+    model = os.getenv("VISION_MODEL" if png else "TEXT_MODEL", "gpt-4o-mini")
+    reservation = Reservation(model)
     response = httpx.post(
         "https://api.openai.com/v1/chat/completions",
         headers={"Authorization": "Bearer " + os.environ["OPENAI_API_KEY"]},
         timeout=65,
         json={
-            "model": os.getenv("VISION_MODEL" if png else "TEXT_MODEL", "gpt-4o-mini"),
+            "model": model,
+            "max_completion_tokens": 16384,
             "store": False,
             "messages": [
                 {"role": "system", "content": PROMPT},
@@ -107,19 +113,20 @@ def extract(words: str | None, png: bytes | None) -> Page:
     )
     response.raise_for_status()
     body = response.json()
-    target = usage_file.get()
+    usage = body.get("usage") or {}
+    receipt = Receipt(
+        id=body["id"],
+        model=body["model"],
+        page=current_page.get(),
+        vision=bool(png),
+        input=usage.get("prompt_tokens"),
+        cached=(usage.get("prompt_tokens_details") or {}).get("cached_tokens", 0),
+        output=usage.get("completion_tokens"),
+    )
+    reservation.settle(receipt)
     if target is not None:
-        usage = body.get("usage") or {}
-        entry = {
-            "id": body["id"],
-            "model": body["model"],
-            "vision": bool(png),
-            "input": usage.get("prompt_tokens"),
-            "cached": (usage.get("prompt_tokens_details") or {}).get("cached_tokens", 0),
-            "output": usage.get("completion_tokens"),
-        }
         with target.open("a", encoding="utf-8") as log:
-            log.write(json.dumps(entry) + "\n")
+            log.write(receipt.model_dump_json() + "\n")
     choice = body["choices"][0]
     if choice["finish_reason"] != "stop" or not choice["message"].get("content"):
         raise ValueError("incomplete response")
@@ -144,6 +151,14 @@ def render(path: Path, index: int) -> bytes:
 
 
 def read_pdf(path: Path, preview_only: bool = False) -> tuple[Result, int, list[int]]:
+    token = current_page.set(1)
+    try:
+        return _read_pdf(path, preview_only)
+    finally:
+        current_page.reset(token)
+
+
+def _read_pdf(path: Path, preview_only: bool) -> tuple[Result, int, list[int]]:
     count = validate(path)
     sources: list[str | None] = []
     try:
@@ -160,9 +175,13 @@ def read_pdf(path: Path, preview_only: bool = False) -> tuple[Result, int, list[
                 page.close()
     except Exception:
         raise InvalidPDF("Damaged or unsupported PDF.") from None
+    kinds = source_kinds.get()
+    if kinds is not None:
+        kinds.extend(source is None for source in sources)
     pages: list[Page] = []
     vision: set[int] = set()
     for n, source in enumerate(sources, 1):
+        current_page.set(n)
         if source:
             try:
                 pages.append(extract(source, None))
@@ -188,6 +207,7 @@ def read_pdf(path: Path, preview_only: bool = False) -> tuple[Result, int, list[
         }
     } - vision
     for n in sorted(retry):
+        current_page.set(n)
         vision.add(n)
         try:
             candidate = extract(None, render(path, n - 1))

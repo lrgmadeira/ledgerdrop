@@ -11,6 +11,7 @@ export const expenses = z.array(
       bank: z.string(),
       campaign: z.string(),
       adSpendCents: cents,
+      clicks: cents.optional(),
       stripeFeesCents: cents.optional(),
       refundCents: cents.optional(),
       otherCents: cents.optional(),
@@ -21,6 +22,9 @@ type Expense = z.infer<typeof expenses>[number];
 type Group = Pick<Expense, "country" | "bank" | "campaign">;
 type Totals = Group &
   Record<
+    | "variant"
+    | "visitors"
+    | "clicks"
     | "page_views"
     | "uploads"
     | "previews"
@@ -61,6 +65,7 @@ export async function report(
   bounds: [Date, Date],
   costs: Expense[],
   fx?: string,
+  byVariant = false,
 ) {
   const multiplier = rate(fx);
   const bps = z.coerce
@@ -77,6 +82,10 @@ export async function report(
     .parse(process.env.STRIPE_FEE_FIXED_CENTS || 25);
   const totals = await db.query<Totals>(
     "select coalesce(country,'') country, coalesce(landing_bank_slug,'') bank, coalesce(campaign,'') campaign," +
+      (byVariant
+        ? " coalesce(price_variant,'off') variant,"
+        : " 'all'::text variant,") +
+      " count(distinct experiment_visitor) filter(where kind='page_view') visitors,count(distinct gclid) filter(where kind='page_view') clicks," +
       " count(*) filter(where kind='page_view') page_views,count(*) filter(where kind='pdf_uploaded') uploads," +
       " count(*) filter(where kind='preview_shown') previews,count(*) filter(where kind='checkout_started') checkouts," +
       " count(*) filter(where new_customer) customers, count(*) filter(where medium='cpc') paid, coalesce(sum(refund_cents),0) refunds, count(*) filter(where kind='refund') refund_count," +
@@ -85,16 +94,19 @@ export async function report(
       " coalesce(sum(llm_usd_nano),0) nano,count(*) filter(where kind='llm_usage' and llm_usd_nano is null or kind='payment_succeeded' and tax_cents is null) missing" +
       " from ad_attribution_events where kind is not null and " +
       range +
-      " group by 1,2,3 order by 1,2,3",
+      " group by 1,2,3,4 order by 1,2,3,4",
     [...bounds, bps, flat],
   );
-  const groups = new Map(totals.rows.map((g) => [key(g), g]));
+  const groups = totals.rows;
   const external = new Map<string, Expense>();
   for (const e of costs) {
     if (external.has(key(e))) throw Error("Duplicate expense group");
     external.set(key(e), e);
-    if (!groups.has(key(e)))
-      groups.set(key(e), {
+    if (!groups.some((g) => key(g) === key(e)))
+      groups.push({
+        variant: "off",
+        visitors: "0",
+        clicks: "0",
         country: e.country,
         bank: e.bank,
         campaign: e.campaign,
@@ -115,8 +127,36 @@ export async function report(
       });
   }
   const rows: Row[] = [];
-  for (const [id, g] of groups) {
-    const e = external.get(id);
+  const allocation = new Map<Totals, Expense>();
+  for (const [id, expense] of external) {
+    const parts = groups.filter((g) => key(g) === id);
+    const weight = parts.some((g) => +g.clicks) ? "clicks" : "page_views";
+    const total = parts.reduce((sum, g) => sum + BigInt(g[weight]), 0n);
+    let cursor = 0n;
+    for (const [i, g] of parts.entries()) {
+      const next = cursor + BigInt(g[weight]);
+      const share = (value: number) =>
+        total
+          ? Number(
+              (BigInt(value) * next) / total - (BigInt(value) * cursor) / total,
+            )
+          : i === 0
+            ? value
+            : 0;
+      const e = { ...expense, adSpendCents: share(expense.adSpendCents) };
+      for (const k of [
+        "stripeFeesCents",
+        "refundCents",
+        "otherCents",
+        "clicks",
+      ] as const)
+        if (expense[k] !== undefined) e[k] = share(expense[k]);
+      allocation.set(g, e);
+      cursor = next;
+    }
+  }
+  for (const g of groups) {
+    const e = allocation.get(g);
     const nano = BigInt(g.nano);
     // Round once per group, after multiplying nano-USD by millionths of EUR/USD.
     const model =
@@ -155,6 +195,14 @@ export async function report(
               ? "YES"
               : "NO";
     rows.push({
+      ...(byVariant
+        ? {
+            price_variant: g.variant,
+            visitors: g.visitors,
+            net_per_visitor_eur: perVisitor(contribution, BigInt(g.visitors)),
+          }
+        : {}),
+      clicks: String(e?.clicks ?? g.clicks),
       country: g.country,
       bank: g.bank,
       campaign: g.campaign,
@@ -240,6 +288,7 @@ const daily = z.array(
       bank: z.string().regex(/^[a-z0-9-]+$/),
       campaign: z.string().min(1).max(160),
       adSpendCents: cents,
+      clicks: cents.optional(),
     })
     .strict(),
 );
@@ -253,10 +302,53 @@ export function dailyExpenses(
     const previous = merged.get(key(row));
     merged.set(key(row), {
       ...row,
+      ...(row.clicks !== undefined || previous?.clicks !== undefined
+        ? { clicks: cents.parse((row.clicks ?? 0) + (previous?.clicks ?? 0)) }
+        : {}),
       adSpendCents: cents.parse(
         row.adSpendCents + (previous?.adSpendCents ?? 0),
       ),
     });
   }
   return [...merged.values()];
+}
+export function perVisitor(cents: bigint | null, visitors: bigint) {
+  if (cents === null || visitors === 0n) return "";
+  return fixed(
+    (cents * 100n + (cents < 0n ? -1n : 1n) * (visitors / 2n)) / visitors,
+    4,
+  );
+}
+export async function variantReport(
+  db: ClientBase | Pool,
+  bounds: [Date, Date],
+  costs: Expense[],
+  fx?: string,
+) {
+  const rows = await report(db, bounds, costs, fx, true);
+  const visitors = await db.query<{ variant: string; visitors: string }>(
+    "select price_variant variant,count(distinct experiment_visitor) visitors from ad_attribution_events where kind='page_view' and consented_at is not null and price_variant is not null and " +
+      range +
+      " group by 1",
+    bounds,
+  );
+  return ["A", "B"].map((price_variant) => {
+    const n = BigInt(
+      visitors.rows.find((r) => r.variant === price_variant)?.visitors ?? 0,
+    );
+    const cohort = rows.filter((r) => r.price_variant === price_variant);
+    const net =
+      cohort.length && cohort.every((r) => r.net_contribution_eur)
+        ? cohort.reduce(
+            (sum, r) => sum + BigInt(r.net_contribution_eur!.replace(".", "")),
+            0n,
+          )
+        : null;
+    return {
+      price_variant,
+      visitors: String(n),
+      net_contribution_eur: net === null ? "" : fixed(net),
+      net_per_visitor_eur: perVisitor(net, n),
+    };
+  });
 }

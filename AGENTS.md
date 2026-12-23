@@ -31,6 +31,8 @@
 
 From `web/`: `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm ads:export`, `pnpm build`, `pnpm db:generate`.
 
-From `extractor/`: `python -m mypy app tests`, `python -m ruff check app tests`, `python -m pytest`.
+From `extractor/`: `python -m mypy app scripts tests`, `python -m ruff check app scripts tests`, `python -m pytest`.
 
 At repository root: `docker compose config` and `docker compose up --build`. Run web checks before release and exercise health endpoints against PostgreSQL, Redis and the extractor.
+
+Run `node deploy/check-tracked.mjs` on the staged index. Keep benchmark PDFs and truth files outside source control. Use [DEPLOY.md](DEPLOY.md) for the production Compose overlay, environment preflight and mandatory pre-Ads benchmark.

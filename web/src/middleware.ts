@@ -3,7 +3,27 @@ import { defaultLocale, isLocale, locales } from "@/lib/locales";
 
 export function middleware(request: NextRequest): NextResponse {
   const first = request.nextUrl.pathname.split("/")[1] ?? "";
-  if (isLocale(first)) return NextResponse.next();
+  if (isLocale(first)) {
+    if (
+      process.env.PRICE_EXPERIMENT_ENABLED !== "true" ||
+      /^[a-f0-9]{32}$/.test(request.cookies.get("ld_price")?.value ?? "")
+    )
+      return NextResponse.next();
+    const seed = crypto.randomUUID().replaceAll("-", "");
+    request.cookies.set("ld_price", seed);
+    const response = NextResponse.next({
+      request: { headers: request.headers },
+    });
+    response.cookies.set("ld_price", seed, {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
+      path: "/",
+      maxAge: 30 * 86400,
+    });
+    response.headers.set("Cache-Control", "private, no-store");
+    return response;
+  }
   const languages = request.headers.get("accept-language") ?? "";
   const preference = languages
     .split(",")

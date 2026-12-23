@@ -7,6 +7,7 @@ from fastapi import FastAPI, Header, HTTPException
 from pydantic import Field
 
 from app.exports import write_exports
+from app.metering import BudgetExceeded
 from app.models import Issue, Strict, Transaction
 from app.pdf_service import JOB_DATA_DIR, InvalidPDF, expires_at, read_pdf, usage_file
 from app.privacy import protect_logs
@@ -67,6 +68,8 @@ def convert(request: ConversionRequest, authorization: str = Header(default=""))
         if result.rows and not request.preview_only:
             write_exports(base, result, output.verification_status, count)
         return output
+    except BudgetExceeded:
+        raise HTTPException(429, "API budget unavailable.") from None
     except InvalidPDF as exc:
         raise HTTPException(422, str(exc)) from None
     except Exception:

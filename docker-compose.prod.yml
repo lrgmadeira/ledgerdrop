@@ -1,0 +1,80 @@
+# Overlay docker-compose.yml. Only Caddy publishes ports.
+x-locked: &locked
+  read_only: true
+  user: "1000:1000"
+  init: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  pids_limit: 192
+  restart: unless-stopped
+x-heartbeat: &heartbeat
+  test: ["CMD", "node", "-e", "process.exit(Date.now()-require('node:fs').statSync('/tmp/heartbeat').mtimeMs<180000?0:1)"]
+  interval: 20s
+  timeout: 5s
+  retries: 3
+  start_period: 30s
+services:
+  preflight:
+    <<: *locked
+    image: node:24-bookworm-slim
+    network_mode: none
+    restart: "no"
+    cpus: 0.5
+    mem_limit: 192m
+    env_file:
+      - path: .env.production
+        required: false
+    volumes:
+      - ./web/scripts/check-prod-env.ts:/check.ts:ro
+    command: ["node", "/check.ts"]
+  web:
+    <<: *locked
+    cpus: 1.5
+    mem_limit: 1g
+    depends_on:
+      preflight: { condition: service_completed_successfully }
+    tmpfs:
+      - /app/.next/cache:uid=1000,gid=1000,mode=0700,size=64m
+  worker:
+    <<: *locked
+    cpus: 1
+    mem_limit: 512m
+    tmpfs: ["/tmp:size=64m,mode=1777"]
+    healthcheck: *heartbeat
+  watchdog:
+    <<: *locked
+    cpus: 0.5
+    mem_limit: 256m
+    tmpfs: ["/tmp:size=32m,mode=1777"]
+    healthcheck: *heartbeat
+  extractor:
+    <<: *locked
+    cpus: 2
+    mem_limit: 2g
+    environment:
+      BUDGET_DB: /var/lib/ledgerdrop/budget/usage.sqlite
+      DAILY_API_SPEND_CAP_EUR: ${DAILY_API_SPEND_CAP_EUR}
+      USD_TO_EUR: ${USD_TO_EUR}
+      LLM_PRICING_NANO_USD: ${LLM_PRICING_NANO_USD:-}
+      MODEL_CONTEXT_LIMIT: ${MODEL_CONTEXT_LIMIT:-128000}
+    volumes:
+      - api-budget:/var/lib/ledgerdrop/budget
+  db:
+    cpus: 1
+    mem_limit: 1g
+  redis:
+    cpus: 0.5
+    mem_limit: 512m
+  caddy:
+    cpus: 0.5
+    mem_limit: 256m
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    tmpfs: ["/tmp:size=16m,mode=1777"]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:2019/config/"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+volumes:
+  api-budget:

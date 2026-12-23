@@ -1,3 +1,6 @@
+import { writeFile } from "node:fs/promises";
+import { dispatchIncident, incidents } from "@/lib/incidents";
+import { Client } from "pg";
 import { protectLogs } from "@/lib/logging.mjs";
 import { statfs } from "node:fs/promises";
 import { z } from "zod";
@@ -5,7 +8,7 @@ import { pool } from "@/db";
 import { conversionQueue } from "@/lib/queue";
 import { storage } from "@/lib/preview";
 import { report, dailyExpenses } from "@/lib/report";
-import { euroCents, kpi } from "@/lib/kpi";
+import { euroCents, kpi, totalAdSpend } from "@/lib/kpi";
 
 async function notify(key: string, text: string) {
   const token = process.env.TELEGRAM_BOT_TOKEN,
@@ -31,6 +34,45 @@ async function notify(key: string, text: string) {
   } catch {
     await pool.query("delete from usage_metrics where event_key=$1", [key]);
     throw Error("Notification failed");
+  }
+}
+async function pendingIncidents() {
+  if (!process.env.TELEGRAM_BOT_TOKEN || !process.env.TELEGRAM_CHAT_ID) return;
+  const items = await pool.query<{ id: string; metric: string }>(
+    "select id,metric from usage_metrics m where metric=any($1) and not exists(select 1 from usage_metrics n where n.event_key='incident:'||m.id::text) order by recorded_at limit 100",
+    [incidents],
+  );
+  for (const item of items.rows)
+    await dispatchIncident(item.id, item.metric, notify);
+}
+async function listen() {
+  if (!process.env.TELEGRAM_BOT_TOKEN || !process.env.TELEGRAM_CHAT_ID) return;
+  const client = new Client({
+    connectionString: process.env.DATABASE_URL!,
+    connectionTimeoutMillis: 5000,
+  });
+  let closed = false;
+  function retry() {
+    if (closed) return;
+    closed = true;
+    void client.end().catch(() => undefined);
+    setTimeout(() => void listen(), 5000);
+  }
+  client.on("error", retry);
+  client.on("end", retry);
+  client.on(
+    "notification",
+    () =>
+      void pendingIncidents().catch(() =>
+        console.error("Watchdog unavailable"),
+      ),
+  );
+  try {
+    await client.connect();
+    await client.query("LISTEN ledgerdrop_incident");
+    await pendingIncidents();
+  } catch {
+    retry();
   }
 }
 export async function inspectDay(start: Date, digest: boolean) {
@@ -90,7 +132,16 @@ export async function inspectDay(start: Date, digest: boolean) {
     .min(0)
     .max(100)
     .parse(process.env.REFUND_ALERT_PERCENT || 5);
-  const status = kpi(rows, health, cap, threshold, fx);
+  const status = kpi(rows, health, cap, threshold, fx, {
+    minClicks: z.coerce
+      .number()
+      .int()
+      .nonnegative()
+      .parse(process.env.CAC_MIN_CLICKS || 30),
+    minSpend: euroCents(process.env.CAC_MIN_SPEND_EUR || "50"),
+    totalSpend: totalAdSpend(process.env.AD_SPEND_JSON, bounds[1]),
+    maxSpend: euroCents(process.env.PILOT_MAX_AD_SPEND_EUR || "300"),
+  });
   if (digest) {
     if (status.net !== null)
       await pool.query(
@@ -113,6 +164,7 @@ export async function watchdog() {
   const today = new Date();
   today.setUTCHours(0, 0, 0, 0);
   try {
+    await pendingIncidents();
     await inspectDay(today, false);
     const yesterday = new Date(+today - 86400000);
     const delivered = await pool.query(
@@ -120,6 +172,7 @@ export async function watchdog() {
       ["digest:" + yesterday.toISOString().slice(0, 10)],
     );
     if (!delivered.rowCount) await inspectDay(yesterday, true);
+    await writeFile("/tmp/heartbeat", "ok");
   } catch {
     console.error("Watchdog unavailable");
   }
@@ -127,8 +180,12 @@ export async function watchdog() {
 }
 protectLogs();
 if (process.argv.includes("--check")) {
+  delete process.env.TELEGRAM_BOT_TOKEN;
   await inspectDay(new Date(new Date().toISOString().slice(0, 10)), false);
   await conversionQueue().close();
   await pool.end();
   process.exit(0);
-} else void watchdog();
+} else {
+  void listen();
+  void watchdog();
+}

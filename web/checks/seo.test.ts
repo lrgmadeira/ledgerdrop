@@ -179,6 +179,6 @@ test("daily expenses and strict stop loss thresholds", () => {
     5,
     "1",
   );
-  assert.deepEqual(alerts.alerts, ["FAILURES", "REFUNDS", "API_CAP", "CAC"]);
+  assert.deepEqual(alerts.alerts, ["FAILURES", "REFUNDS", "API_CAP"]);
   assert.equal(alerts.net, -120n);
 });

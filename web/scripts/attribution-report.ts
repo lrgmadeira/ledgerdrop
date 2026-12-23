@@ -2,10 +2,17 @@ import { Client } from "pg";
 import { parseArgs } from "node:util";
 import { readFile, writeFile } from "node:fs/promises";
 import { z } from "zod";
-import { dailyExpenses, expenses, report, offline } from "../src/lib/report";
+import {
+  dailyExpenses,
+  expenses,
+  report,
+  offline,
+  variantReport,
+} from "../src/lib/report";
 import { csv } from "../src/lib/csv";
 const { values } = parseArgs({
   options: {
+    variants: { type: "boolean" },
     costs: { type: "string" },
     spend: { type: "string" },
     from: { type: "string" },
@@ -40,7 +47,12 @@ const db = new Client({
 try {
   await db.connect();
   await db.query("begin isolation level repeatable read read only");
-  const rows = await report(db, bounds, costs, process.env.USD_TO_EUR);
+  const rows = await (values.variants ? variantReport : report)(
+    db,
+    bounds,
+    costs,
+    process.env.USD_TO_EUR,
+  );
   if (values.offline) {
     const name = z
       .string()

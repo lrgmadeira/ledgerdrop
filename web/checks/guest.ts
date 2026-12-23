@@ -9,7 +9,7 @@ import { basePath, jobDir } from "../src/lib/preview";
 
 assert.equal(process.env.LEDGERDROP_CI, "1");
 const url = "http://127.0.0.1:3000/api/conversions";
-const origin = "https://localhost";
+const origin = process.env.APP_URL!;
 const site = new URL(url).origin;
 const landing = await fetch(site + "/pt/convert/sparkasse");
 assert.equal(landing.status, 200);

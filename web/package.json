@@ -5,7 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "next dev",
-    "test": "tsx --test checks/billing.test.ts checks/seo.test.ts",
+    "test": "tsx --test checks/billing.test.ts checks/seo.test.ts checks/operations.test.ts",
+    "benchmark": "cd ../extractor && python -m scripts.benchmark_statements",
+    "check:prod":"tsx scripts/check-prod-env.ts",
     "ads:export": "tsx scripts/export-google-ads.ts",
     "ads:report": "tsx scripts/attribution-report.ts",
     "build": "next build",

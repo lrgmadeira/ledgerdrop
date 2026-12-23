@@ -1,3 +1,4 @@
+import { incident } from "@/lib/artifacts";
 import { track } from "@/lib/attribution";
 import { randomUUID } from "node:crypto";
 import { mkdir, writeFile, rm } from "node:fs/promises";
@@ -102,8 +103,8 @@ export async function POST(request: NextRequest): Promise<Response> {
   } catch {
     await Promise.all(
       created.map((item) =>
-        rm(jobDir(item.id), { recursive: true, force: true }).catch(
-          () => undefined,
+        rm(jobDir(item.id), { recursive: true, force: true }).catch(() =>
+          incident("privacy_failure"),
         ),
       ),
     );

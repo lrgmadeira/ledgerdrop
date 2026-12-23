@@ -35,7 +35,15 @@ async function fulfill(tx: Tx, s: Stripe.Checkout.Session, paidAt: Date) {
   if (
     !customer ||
     s.currency !== "eur" ||
-    s.amount_subtotal !== plan.cents ||
+    (s.metadata.price_variant ?? "off") !== (order.priceVariant ?? "off") ||
+    s.amount_subtotal !== (order.quotedCents ?? plan.cents) ||
+    (code === "PACK_50" && order.priceVariant === "B"
+      ? !(
+          order.quotedCents &&
+          order.quotedCents >= 1200 &&
+          order.quotedCents <= 1500
+        )
+      : s.amount_subtotal !== plan.cents) ||
     s.amount_total === null ||
     !Number.isSafeInteger(s.amount_total) ||
     s.mode !== (plan.monthly ? "subscription" : "payment") ||

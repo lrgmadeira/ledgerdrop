@@ -225,6 +225,8 @@ export const adAttributionEvents = pgTable(
     gclid: text("gclid"),
     paymentIntent: text("payment_intent"),
     invoiceId: text("invoice_id"),
+    priceVariant: varchar("price_variant", { length: 1 }),
+    experimentVisitor: varchar("experiment_visitor", { length: 64 }),
     newCustomer: boolean("new_customer"),
     refundCents: integer("refund_cents"),
     revenueCents: integer("revenue_cents"),
@@ -303,6 +305,8 @@ export const checkouts = pgTable(
     jobId: uuid("job_id"),
     plan: text("plan").notNull(),
     price: text("price").notNull(),
+    priceVariant: varchar("price_variant", { length: 1 }),
+    quotedCents: integer("quoted_cents"),
     subscriptionId: text("subscription_id").unique(),
     customerId: text("customer_id"),
     paidAt: timestamp("paid_at", { withTimezone: true }),
@@ -310,7 +314,13 @@ export const checkouts = pgTable(
       .defaultNow()
       .notNull(),
   },
-  (t) => [index("checkout_user_idx").on(t.userId, t.customerId)],
+  (t) => [
+    check(
+      "valid_entry_price",
+      sql`price_variant IS DISTINCT FROM 'B' OR plan <> 'PACK_50' OR (quoted_cents IS NOT NULL AND quoted_cents BETWEEN 1200 AND 1500)`,
+    ),
+    index("checkout_user_idx").on(t.userId, t.customerId),
+  ],
 );
 export const magicLinks = pgTable("magic_links", {
   tokenHash: text("token_hash").primaryKey(),

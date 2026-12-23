@@ -13,6 +13,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+      - run: node deploy/check-tracked.mjs
+        working-directory: .
       - run: npm install -g pnpm@11.25.0
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
@@ -32,8 +34,8 @@ jobs:
         with:
           python-version: "3.12"
       - run: python -m pip install -r dev.txt
-      - run: python -m ruff check app tests
-      - run: python -m mypy app tests
+      - run: python -m ruff check app scripts tests
+      - run: python -m mypy app scripts tests
       - run: python -m pytest -q
   containers:
     runs-on: ubuntu-latest
@@ -44,10 +46,21 @@ jobs:
       - uses: actions/checkout@v4
       - run: cp .env.example .env
       - run: docker compose config --quiet
-      - run: docker compose build web extractor
-      - run: docker compose up --wait --wait-timeout 180 web
-      - run: docker compose exec -T -e LEDGERDROP_CI=1 web node --import tsx checks/guest.ts
-      - run: docker compose up -d worker watchdog
-      - run: docker compose exec -T watchdog node --import tsx src/worker/watchdog.ts --check
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: for file in deploy/*.sh; do bash -n "$file"; done
+      - run: node web/checks/prod-fixture.mjs
+      - run: node web/scripts/check-prod-env.ts .env.production
+      - run: |
+          echo 'COMPOSE_FILE=docker-compose.yml:docker-compose.prod.yml' >> "$GITHUB_ENV"
+          echo 'COMPOSE_ENV_FILES=.env.production' >> "$GITHUB_ENV"
+      - run: docker compose --env-file .env.production config --quiet
+      - run: docker compose --env-file .env.production run --rm --no-deps caddy caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+      - run: docker compose --env-file .env.production build web extractor
+      - run: docker compose --env-file .env.production up --wait --wait-timeout 180 web
+      - run: docker compose --env-file .env.production exec -T -e LEDGERDROP_CI=1 web node --import tsx checks/guest.ts
+      - run: docker compose --env-file .env.production up --wait --wait-timeout 180 worker watchdog
+      - run: docker compose --env-file .env.production exec -T watchdog node --import tsx src/worker/watchdog.ts --check
       - if: always()
-        run: docker compose down -v
+        run: docker compose --env-file .env.production down -v

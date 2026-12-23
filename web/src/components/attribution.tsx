@@ -48,6 +48,7 @@ export function Attribution({ locale }: { locale: Locale }) {
     else if (
       choice === "yes" &&
       (path === "/" + locale ||
+        path.endsWith("/dashboard") ||
         path.includes("/convert/") ||
         path.endsWith("/banks"))
     )

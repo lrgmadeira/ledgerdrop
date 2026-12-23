@@ -1,5 +1,5 @@
 import type { Row } from "./csv";
-import { fixed, rate } from "./report";
+import { fixed, rate, dailyExpenses } from "./report";
 export type Health = {
   completed: number;
   failed: number;
@@ -25,6 +25,7 @@ export function kpi(
   cap: bigint,
   refundLimit: number,
   fx?: string,
+  guard = { minClicks: 30, minSpend: 5000n, totalSpend: 0n, maxSpend: 30000n },
 ) {
   let net = 0n,
     usd = 0n,
@@ -46,7 +47,13 @@ export function kpi(
     refunds += Number(row.refund_count);
     payments += Number(row.payments);
     customers += Number(row.new_customers);
-    if (row.stop_loss === "YES") stops++;
+    if (
+      row.stop_loss === "YES" &&
+      Number(row.clicks ?? 0) >= guard.minClicks &&
+      row.ads_eur &&
+      euroCents(row.ads_eur) >= guard.minSpend
+    )
+      stops++;
   }
   const failures = percent(h.failed, h.completed + h.failed);
   const verification = percent(h.verified, h.paid);
@@ -69,8 +76,14 @@ export function kpi(
   )
     alerts.push("REFUNDS");
   if (api === null || unpriced) alerts.push("API_COST_UNKNOWN");
-  if (multiplier !== null && usd * multiplier > cap * 10000000000000n)
+  if (
+    multiplier !== null &&
+    cap > 0n &&
+    usd * multiplier >= cap * 10000000000000n
+  )
     alerts.push("API_CAP");
+  if (guard.totalSpend >= guard.maxSpend || ads >= guard.maxSpend)
+    alerts.push("AD_CAP");
   if (stops) alerts.push("CAC");
   if (missingSpend) alerts.push("AD_SPEND_MISSING");
   const text = [
@@ -89,4 +102,10 @@ export function kpi(
     "stop-loss " + stops,
   ].join(" · ");
   return { alerts, text, net: incomplete ? null : net };
+}
+export function totalAdSpend(raw: string | undefined, until: Date) {
+  return dailyExpenses(raw, [new Date(0), until]).reduce(
+    (total, row) => total + BigInt(row.adSpendCents),
+    0n,
+  );
 }
