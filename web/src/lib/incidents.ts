@@ -14,6 +14,6 @@ export async function dispatchIncident(
   if (!incidents.some((code) => code === metric)) return;
   await notify(
     "incident:" + id,
-    "LedgerDrop · CRITICAL · " + metric.toUpperCase(),
+    "BancaGrid · CRITICAL · " + metric.toUpperCase(),
   );
 }

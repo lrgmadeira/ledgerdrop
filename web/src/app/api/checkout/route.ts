@@ -87,7 +87,7 @@ export async function POST(req: NextRequest) {
     const price = priceFor(code.data, offer.variant);
     validatePrice(await client.prices.retrieve(price), code.data, quotedCents);
     const metadata = {
-      product: "ledgerdrop",
+      product: "bancagrid",
       conversion_job_id: jobId,
       guest_session_id: guest.id,
       plan_code: code.data,

@@ -183,7 +183,7 @@ def critical(count: int) -> None:
                 "https://api.telegram.org/bot" + token + "/sendMessage",
                 json={
                     "chat_id": chat,
-                    "text": f"LedgerDrop CRITICAL · {count} unflagged benchmark errors",
+                    "text": f"BancaGrid CRITICAL · {count} unflagged benchmark errors",
                 },
                 timeout=8,
             )

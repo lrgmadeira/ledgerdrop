@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32">
+  <title>BancaGrid</title>
+  <rect width="32" height="32" rx="9" fill="#d8f36a"/>
+  <g fill="#12252b">
+    <rect x="7" y="6" width="5" height="9" rx="1"/>
+    <rect x="7" y="17" width="5" height="9" rx="1"/>
+    <path fill-rule="evenodd" d="M14 6h5C24 6 26 11 23 15h-9zm0 11h9C27 20 25 26 20 26h-6zM14 9.5V12h5a1.25 1.25 0 0 0 0-2.5zm0 10.5v2.5h6a1.25 1.25 0 0 0 0-2.5z"/>
+  </g>
+</svg>

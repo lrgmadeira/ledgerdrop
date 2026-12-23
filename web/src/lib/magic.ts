@@ -85,16 +85,50 @@ export async function consumeLink(token: string, previous?: string) {
     return { value, expires };
   });
 }
+const signIn: Record<Locale, [string, string]> = {
+  en: [
+    "Sign in",
+    "Sign in to BancaGrid within 15 minutes. If you did not request this link, ignore it.",
+  ],
+  pt: [
+    "Iniciar sessão",
+    "Inicie sessão no BancaGrid nos próximos 15 minutos. Se não pediu esta ligação, ignore esta mensagem.",
+  ],
+  es: [
+    "Iniciar sesión",
+    "Inicia sesión en BancaGrid en los próximos 15 minutos. Si no solicitaste este enlace, ignora el mensaje.",
+  ],
+  fr: [
+    "Connexion",
+    "Connectez-vous à BancaGrid dans les 15 minutes. Si vous n’avez pas demandé ce lien, ignorez ce message.",
+  ],
+  de: [
+    "Anmelden",
+    "Melden Sie sich innerhalb von 15 Minuten bei BancaGrid an. Falls Sie diesen Link nicht angefordert haben, ignorieren Sie diese Nachricht.",
+  ],
+  it: [
+    "Accedi",
+    "Accedi a BancaGrid entro 15 minuti. Se non hai richiesto questo link, ignora il messaggio.",
+  ],
+  nl: [
+    "Inloggen",
+    "Log binnen 15 minuten in bij BancaGrid. Heb je deze link niet aangevraagd? Negeer dan dit bericht.",
+  ],
+  pl: [
+    "Zaloguj się",
+    "Zaloguj się do BancaGrid w ciągu 15 minut. Jeśli nie prosisz o ten link, zignoruj tę wiadomość.",
+  ],
+};
+
 export async function sendLink(email: string, locale: Locale, token: string) {
   const url = process.env.APP_URL + "/" + locale + "/login#" + token;
   const from = process.env.MAIL_FROM;
+  const [subject, body] = signIn[locale];
   const message = {
-    from: from || "LedgerDrop",
+    from: "BancaGrid <" + (from || "noreply@bancagrid.com") + ">",
     to: email,
-    subject: "LedgerDrop · Sign in",
-    text:
-      "Sign in to LedgerDrop within 15 minutes. If you did not request this link, ignore it.\n\n" +
-      url,
+    subject: "BancaGrid · " + subject,
+    text: body + "\n\n" + url,
   };
   if (from && process.env.RESEND_API_KEY) {
     const res = await fetch("https://api.resend.com/emails", {
@@ -114,7 +148,7 @@ export async function sendLink(email: string, locale: Locale, token: string) {
     smtp.searchParams.set("requireTLS", "true");
     await createTransport(smtp.toString()).sendMail(message);
   } else if (process.env.NODE_ENV !== "production") {
-    console.info("LedgerDrop test mail captured (contents redacted)");
+    console.info("BancaGrid test mail captured (contents redacted)");
     return message;
   } else throw Error("Mail unavailable");
 }

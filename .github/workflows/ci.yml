@@ -1,4 +1,4 @@
-name: LedgerDrop CI
+name: BancaGrid CI
 on: [push, pull_request]
 permissions:
   contents: read
@@ -57,8 +57,20 @@ jobs:
           echo 'COMPOSE_ENV_FILES=.env.production' >> "$GITHUB_ENV"
       - run: docker compose --env-file .env.production config --quiet
       - run: docker compose --env-file .env.production run --rm --no-deps caddy caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+      - name: Validate the host Caddy snippet without network access
+        run: |
+          docker run --rm --network none -v "$PWD/deploy/Caddyfile.shared-snippet:/etc/caddy/Caddyfile:ro" caddy:2-alpine caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+          echo 'COMPOSE_FILE=docker-compose.yml:docker-compose.prod.yml:deploy/docker-compose.shared-vps.yml' >> "$GITHUB_ENV"
+          echo "BANCAGRID_RELEASE=$GITHUB_SHA" >> "$GITHUB_ENV"
+      - name: Check shared service isolation, port bindings and total limits
+        run: |
+          docker compose --env-file .env.production config --quiet
+          docker compose --env-file .env.production config --format json | python3 deploy/check-shared.py
+          docker compose --env-file .env.production config --images | grep -Fx "bancagrid-web:$GITHUB_SHA"
+          docker compose --env-file .env.production --profile '*' config --format json | python3 -c 'import json,sys; assert not json.load(sys.stdin)["services"]["caddy"].get("ports")'
       - run: docker compose --env-file .env.production build web extractor
-      - run: docker compose --env-file .env.production up --wait --wait-timeout 180 web
+      - run: docker compose --env-file .env.production up --no-build --wait --wait-timeout 300 web
+      - run: curl --fail --silent --show-error http://127.0.0.1:3001/api/health
       - name: Verify non-root budget reservation on the production volume
         run: |
           docker compose --env-file .env.production exec -T extractor python - <<'PY'
@@ -68,8 +80,8 @@ jobs:
           reservation = Reservation(os.environ["TEXT_MODEL"])
           reservation.change(-reservation.reserved)
           PY
-      - run: docker compose --env-file .env.production exec -T -e LEDGERDROP_CI=1 web node --import tsx checks/guest.ts
-      - run: docker compose --env-file .env.production up --wait --wait-timeout 180 worker watchdog
+      - run: docker compose --env-file .env.production exec -T -e BANCAGRID_CI=1 web node --import tsx checks/guest.ts
+      - run: docker compose --env-file .env.production up --no-build --wait --wait-timeout 300 worker watchdog
       - run: docker compose --env-file .env.production exec -T watchdog node --import tsx src/worker/watchdog.ts --check
       - if: always()
         run: docker compose --env-file .env.production down -v

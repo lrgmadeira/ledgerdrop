@@ -1,3 +1,4 @@
+import { Brand } from "@/components/brand";
 import { rollout } from "@/lib/pilot";
 import { guidance } from "@/lib/guidance";
 import { copy } from "@/lib/bank-copy";
@@ -21,9 +22,7 @@ export default async function Home({
   return (
     <main>
       <header className="topbar">
-        <Link className="brand" href={`/${candidate}`}>
-          <span className="brand-mark">L</span> ledgerdrop
-        </Link>
+        <Brand locale={candidate} />
         <nav>
           <a href="#how">{t.how}</a>
           <a href="#pricing">{t.pricing}</a>
@@ -140,9 +139,7 @@ export default async function Home({
         <PlanPicker locale={candidate} />
       </section>
       <footer className="footer shell">
-        <Link className="brand" href={`/${candidate}`}>
-          <span className="brand-mark">L</span> ledgerdrop
-        </Link>
+        <Brand locale={candidate} />
         <p>{t.footer}</p>
         <span>EUROPE · EUR</span>
       </footer>

@@ -3,6 +3,9 @@ import type { NextConfig } from "next";
 const config: NextConfig = {
   poweredByHeader: false,
   typedRoutes: true,
+  async redirects() {
+    return [{ source: "/favicon.ico", destination: "/bancagrid.svg", permanent: true }];
+  },
   async headers() {
     return [{ source: "/(.*)", headers: [
       { key: "X-Content-Type-Options", value: "nosniff" },

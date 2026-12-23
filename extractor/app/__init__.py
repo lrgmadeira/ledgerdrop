@@ -1,1 +1,1 @@
-"""LedgerDrop document extraction service."""
+"""BancaGrid document extraction service."""

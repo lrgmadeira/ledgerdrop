@@ -14,7 +14,7 @@ export default function Login() {
   }, []);
   return (
     <main className="shell dashboard">
-      <h1>LedgerDrop</h1>
+      <h1>BancaGrid</h1>
       <form action="/api/auth" method="post">
         <input type="hidden" name="token" value={token} />
         <input type="hidden" name="locale" value={locale} />

@@ -1,3 +1,4 @@
+import { Brand } from "@/components/brand";
 import { messages } from "@/lib/messages";
 import { rollout } from "@/lib/pilot";
 import Link from "next/link";
@@ -14,8 +15,13 @@ export async function generateMetadata({ params }: Props) {
   if (!isLocale(locale)) notFound();
   return {
     robots: rollout().robots(locale),
-    title: copy[locale].directory + " | LedgerDrop",
+    title: copy[locale].directory + " | BancaGrid",
     alternates: alternate(locale, "/banks"),
+    openGraph: {
+      title: copy[locale].directory + " | BancaGrid",
+      siteName: "BancaGrid",
+      url: alternate(locale, "/banks").canonical,
+    },
   };
 }
 export default async function Directory({ params }: Props) {
@@ -27,9 +33,7 @@ export default async function Directory({ params }: Props) {
   return (
     <main>
       <header className="topbar">
-        <Link className="brand" href={`/${locale}`}>
-          LedgerDrop
-        </Link>
+        <Brand locale={locale} />
         <LocalePicker
           languages={policy.languages}
           locale={locale}

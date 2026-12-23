@@ -55,7 +55,7 @@ export async function ensureGuest() {
   return session;
 }
 export async function apiUser(auth: string) {
-  if (!/^Bearer ld_[a-f0-9]{64}$/.test(auth)) return;
+  if (!/^Bearer (?:bg|ld)_[a-f0-9]{64}$/.test(auth)) return;
   const [user] = await db
     .select({ id: users.id })
     .from(users)

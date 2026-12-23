@@ -68,7 +68,7 @@ export async function POST(req: Request) {
     case "revoke": {
       if (form.get("action") === "key" && !(await accountant(actor.userId)))
         return new Response(null, { status: 403 });
-      const key = form.get("action") === "key" ? "ld_" + randomToken() : null;
+      const key = form.get("action") === "key" ? "bg_" + randomToken() : null;
       await db
         .update(users)
         .set({ apiKeyHash: key ? digest(key) : null })

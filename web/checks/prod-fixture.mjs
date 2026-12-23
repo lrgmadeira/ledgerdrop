@@ -16,18 +16,18 @@ export function fixture() {
   const dbPassword = value();
   return {
     ...fields,
-    DOMAIN: "ci.ledgerdrop.eu",
-    APP_URL: "https://ci.ledgerdrop.eu",
-    NEXT_PUBLIC_APP_URL: "https://ci.ledgerdrop.eu",
+    DOMAIN: "bancagrid.com",
+    APP_URL: "https://bancagrid.com",
+    NEXT_PUBLIC_APP_URL: "https://bancagrid.com",
     POSTGRES_PASSWORD: dbPassword,
     DATABASE_URL:
-      "postgresql://ledgerdrop:" + dbPassword + "@db:5432/ledgerdrop",
+      "postgresql://bancagrid:" + dbPassword + "@db:5432/bancagrid",
     SESSION_SECRET: value(),
     EXTRACTOR_SECRET: value(),
     OPENAI_API_KEY: "sk-proj-" + value(),
     STRIPE_SECRET_KEY: "sk_live_" + value(),
     STRIPE_WEBHOOK_SECRET: "whsec_" + value(),
-    MAIL_FROM: "ci@ledgerdrop.eu",
+    MAIL_FROM: "ci@bancagrid.com",
     RESEND_API_KEY: "re_" + value(),
     USD_TO_EUR: "0.92",
     BACKUP_AGE_RECIPIENT: "age1" + "p".repeat(58),

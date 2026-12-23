@@ -15,12 +15,21 @@ import {
 import { lockJob, wallet, post, unlock, ready, type Tx } from "./wallet";
 import { plans, planCode } from "./plans";
 
+// Webhooks can arrive after a rebrand, including renewals for existing subscriptions.
+function ourProduct(value?: string) {
+  return value === "bancagrid" || value === "ledgerdrop";
+}
+
 function idOf(v: string | { id: string } | null | undefined) {
   return typeof v === "string" ? v : v?.id;
 }
 
 async function fulfill(tx: Tx, s: Stripe.Checkout.Session, paidAt: Date) {
-  if (s.metadata?.product !== "ledgerdrop" || s.payment_status !== "paid")
+  if (
+    !s.metadata ||
+    !ourProduct(s.metadata.product) ||
+    s.payment_status !== "paid"
+  )
     return;
   const [order] = await tx
     .select()
@@ -172,7 +181,7 @@ async function refill(tx: Tx, invoice: Stripe.Invoice, eventId: string) {
     .where(eq(subscriptions.stripeSubscriptionId, sub))
     .for("update");
   if (!item) {
-    if (parent?.metadata?.product !== "ledgerdrop") return;
+    if (!ourProduct(parent?.metadata?.product)) return;
     if (invoice.billing_reason !== "subscription_create")
       throw Error("Waiting for checkout");
     const line = invoice.lines.data.find(

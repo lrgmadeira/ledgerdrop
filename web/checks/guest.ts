@@ -7,7 +7,7 @@ import { connection, conversionQueue } from "../src/lib/queue";
 import { access } from "node:fs/promises";
 import { basePath, jobDir } from "../src/lib/preview";
 
-assert.equal(process.env.LEDGERDROP_CI, "1");
+assert.equal(process.env.BANCAGRID_CI, "1");
 const url = "http://127.0.0.1:3000/api/conversions";
 const origin = process.env.APP_URL!;
 const site = new URL(url).origin;
@@ -28,12 +28,25 @@ for (const path of ["/pt", "/pt/convert/sparkasse", "/pt/dashboard"]) {
     /<button class="button upload-button"(?![^>]*disabled)[^>]*>Escolher ficheiros PDF/,
   );
 }
+for (const locale of ["en", "pt", "es", "de", "fr", "it", "nl", "pl"]) {
+  const page = await fetch(site + "/" + locale);
+  assert.equal(page.status, 200);
+  const markup = await page.text();
+  assert.match(markup, /BancaGrid/);
+  assert.match(markup, /support@bancagrid\.com/);
+  assert.match(markup, /bancagrid\.svg/);
+  assert.ok(markup.includes("https://bancagrid.com/" + locale));
+  assert.doesNotMatch(markup, /ledgerdrop/i);
+}
+const icon = await fetch(site + "/favicon.ico");
+assert.match(icon.headers.get("content-type") ?? "", /image\/svg/);
 const landing = await fetch(site + "/pt/convert/sparkasse");
 assert.equal(landing.status, 200);
 const html = await landing.text();
 for (const marker of [
   "FAQPage",
   "SoftwareApplication",
+  "BancaGrid",
   "DATEV",
   "/en/convert/sparkasse",
   "/pt/banks",
@@ -42,6 +55,7 @@ for (const marker of [
 assert.equal((await fetch(site + "/en/convert/no-such-bank")).status, 404);
 const map = await (await fetch(site + "/sitemap.xml")).text();
 assert.match(map, /hreflang="pt"/);
+assert.ok(map.includes("https://bancagrid.com/pt"));
 assert.doesNotMatch(map, /\/pl\/convert\/wise/);
 assert.match(map, /\/pt\/convert\/caixa-geral-de-depositos/);
 const excluded = await (await fetch(site + "/pt/convert/wise")).text();

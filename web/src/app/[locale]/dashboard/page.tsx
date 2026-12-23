@@ -1,3 +1,4 @@
+import { Brand } from "@/components/brand";
 import { rollout } from "@/lib/pilot";
 import { LocalePicker } from "@/components/locale-picker";
 import { Help } from "@/components/help";
@@ -116,9 +117,7 @@ export default async function Dashboard({
   return (
     <main>
       <header className="topbar">
-        <Link className="brand" href={`/${locale}`}>
-          <span className="brand-mark">L</span> ledgerdrop
-        </Link>
+        <Brand locale={locale} />
         <nav>
           {user ? (
             <form action="/api/auth" method="post">

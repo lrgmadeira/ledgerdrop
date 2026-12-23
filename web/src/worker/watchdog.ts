@@ -150,13 +150,13 @@ export async function inspectDay(start: Date, digest: boolean) {
       );
     await notify(
       "digest:" + date,
-      "LedgerDrop " + date + " UTC · " + status.text,
+      "BancaGrid " + date + " UTC · " + status.text,
     );
   } else {
     for (const code of status.alerts)
       await notify(
         "alert:" + date + ":" + code,
-        "LedgerDrop " + code + " · " + status.text,
+        "BancaGrid " + code + " · " + status.text,
       );
   }
 }

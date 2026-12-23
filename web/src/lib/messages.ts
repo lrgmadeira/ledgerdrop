@@ -281,11 +281,25 @@ const dashboardLabels: Partial<Record<Locale, Partial<typeof english>>> = {
 };
 for (const locale of Object.keys(dashboardLabels) as Locale[])
   Object.assign((translated[locale] ??= {}), dashboardLabels[locale]);
+const sharedUpload: Record<Locale, string> = {
+  en: "PDF files · 20 MB total per upload",
+  pt: "Ficheiros PDF · 20 MB no total por envio",
+  es: "Archivos PDF · 20 MB en total por envío",
+  fr: "Fichiers PDF · 20 Mo au total par envoi",
+  de: "PDF-Dateien · insgesamt 20 MB pro Upload",
+  it: "File PDF · 20 MB totali per caricamento",
+  nl: "Pdf-bestanden · maximaal 20 MB per upload",
+  pl: "Pliki PDF · łącznie 20 MB na przesłanie",
+};
+
 export function messages(locale: Locale): typeof english {
   const g = guidance[locale];
   return {
     ...english,
     ...translated[locale],
+    ...(process.env.UPLOAD_BODY_LIMIT === "20000000"
+      ? { noUpload: sharedUpload[locale] }
+      : {}),
     step1Body: g.free,
     step2Body: g.review,
     step3Body: g.excel,

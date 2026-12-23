@@ -1,5 +1,5 @@
+import { Brand } from "@/components/brand";
 import { notFound } from "next/navigation";
-import Link from "next/link";
 import { guidance } from "@/lib/guidance";
 import { isLocale } from "@/lib/locales";
 import { alternate } from "@/lib/seo";
@@ -9,8 +9,13 @@ export async function generateMetadata({ params }: Props) {
   const { locale } = await params;
   if (!isLocale(locale)) notFound();
   return {
-    title: guidance[locale].privacy,
+    title: guidance[locale].privacy + " | BancaGrid",
     alternates: alternate(locale, "/privacy"),
+    openGraph: {
+      title: guidance[locale].privacy + " | BancaGrid",
+      siteName: "BancaGrid",
+      url: alternate(locale, "/privacy").canonical,
+    },
   };
 }
 export default async function Privacy({ params }: Props) {
@@ -24,9 +29,7 @@ export default async function Privacy({ params }: Props) {
       : "—";
   return (
     <main className="shell max-w-3xl py-12 space-y-6">
-      <Link href={`/${locale}`} className="brand">
-        LedgerDrop
-      </Link>
+      <Brand locale={locale} />
       <h1 className="text-3xl font-semibold">{g.privacy}</h1>
       <p>{g.host}</p>
       <p>

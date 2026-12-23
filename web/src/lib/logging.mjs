@@ -5,7 +5,7 @@ const allowed = new Set([
   "Meter ingestion pending",
   "Watchdog unavailable",
   "Sign-in email failed",
-  "LedgerDrop test mail captured (contents redacted)",
+  "BancaGrid test mail captured (contents redacted)",
 ]);
 export function redact(value) {
   return allowed.has(value) ? value : "[redacted]";

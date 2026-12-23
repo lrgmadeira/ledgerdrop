@@ -129,7 +129,15 @@ const worker = new Worker<{ jobId: string }>(
       await meterJob(id).catch(() => console.error("Meter ingestion pending"));
     }
   },
-  { connection, concurrency: 2 },
+  {
+    connection,
+    concurrency: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(2)
+      .parse(process.env.WORKER_CONCURRENCY ?? "2"),
+  },
 );
 worker.on("error", () => console.error("Queue unavailable"));
 

@@ -19,7 +19,7 @@ current_page: ContextVar[int] = ContextVar("current_page", default=1)
 source_kinds: ContextVar[list[bool] | None] = ContextVar("source_kinds", default=None)
 expires_at: ContextVar[float | None] = ContextVar("expires_at", default=None)
 usage_file: ContextVar[Path | None] = ContextVar("usage_file", default=None)
-JOB_DATA_DIR = Path(os.getenv("JOB_DATA_DIR", "/var/lib/ledgerdrop/jobs"))
+JOB_DATA_DIR = Path(os.getenv("JOB_DATA_DIR", "/var/lib/bancagrid/jobs"))
 MAX_BYTES = int(os.getenv("UPLOAD_MAX_BYTES", "20971520"))
 MAX_PAGES = int(os.getenv("PDF_MAX_PAGES", "30"))
 

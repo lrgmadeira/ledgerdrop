@@ -37,7 +37,7 @@ export const guidance: Record<
 > = {
   en: {
     title: "Convert PDF bank statements to Excel & CSV",
-    converter: "LedgerDrop converter",
+    converter: "BancaGrid converter",
     secure: "Secure",
     retention:
       "We process your files in memory on our servers for up to 30 minutes. You can delete them sooner from the preview.",
@@ -72,7 +72,7 @@ export const guidance: Record<
   },
   pt: {
     title: "Converta extratos bancários PDF em Excel e CSV",
-    converter: "Conversor LedgerDrop",
+    converter: "Conversor BancaGrid",
     secure: "Seguro",
     retention:
       "Processamos os seus ficheiros em memória nos nossos servidores durante até 30 minutos. Pode eliminá-los mais cedo na pré-visualização.",
@@ -108,7 +108,7 @@ export const guidance: Record<
   },
   es: {
     title: "Convierte extractos bancarios en PDF a Excel y CSV",
-    converter: "Conversor LedgerDrop",
+    converter: "Conversor BancaGrid",
     secure: "Seguro",
     retention:
       "Procesamos tus archivos en la memoria de nuestros servidores durante un máximo de 30 minutos. Puedes borrarlos antes desde la vista previa.",
@@ -144,7 +144,7 @@ export const guidance: Record<
   },
   fr: {
     title: "Convertissez vos relevés bancaires PDF en Excel et CSV",
-    converter: "Convertisseur LedgerDrop",
+    converter: "Convertisseur BancaGrid",
     secure: "Sécurisé",
     retention:
       "Vos fichiers sont traités en mémoire sur nos serveurs pendant 30 minutes maximum. Vous pouvez les supprimer plus tôt depuis l’aperçu.",
@@ -180,7 +180,7 @@ export const guidance: Record<
   },
   de: {
     title: "PDF-Kontoauszüge in Excel und CSV umwandeln",
-    converter: "LedgerDrop-Konverter",
+    converter: "BancaGrid-Konverter",
     secure: "Sicher",
     retention:
       "Wir verarbeiten Ihre Dateien bis zu 30 Minuten im Arbeitsspeicher unserer Server. Sie können sie in der Vorschau früher löschen.",
@@ -216,7 +216,7 @@ export const guidance: Record<
   },
   it: {
     title: "Converti gli estratti conto PDF in Excel e CSV",
-    converter: "Convertitore LedgerDrop",
+    converter: "Convertitore BancaGrid",
     secure: "Sicuro",
     retention:
       "Elaboriamo i tuoi file nella memoria dei nostri server per un massimo di 30 minuti. Puoi eliminarli prima dall’anteprima.",
@@ -252,7 +252,7 @@ export const guidance: Record<
   },
   nl: {
     title: "Zet bankafschriften in pdf om naar Excel en CSV",
-    converter: "LedgerDrop-converter",
+    converter: "BancaGrid-converter",
     secure: "Veilig",
     retention:
       "We verwerken je bestanden maximaal 30 minuten in het geheugen van onze servers. Je kunt ze eerder verwijderen in de voorbeeldweergave.",
@@ -288,7 +288,7 @@ export const guidance: Record<
   },
   pl: {
     title: "Konwertuj wyciągi bankowe PDF do formatów Excel i CSV",
-    converter: "Konwerter LedgerDrop",
+    converter: "Konwerter BancaGrid",
     secure: "Bezpiecznie",
     retention:
       "Przetwarzamy pliki w pamięci naszych serwerów przez maksymalnie 30 minut. Możesz je wcześniej usunąć w podglądzie.",

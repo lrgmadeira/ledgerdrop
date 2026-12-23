@@ -59,7 +59,7 @@ try {
       .trim()
       .min(1)
       .max(100)
-      .parse(process.env.GOOGLE_ADS_CONVERSION_NAME || "LedgerDrop Purchase");
+      .parse(process.env.GOOGLE_ADS_CONVERSION_NAME || "BancaGrid Purchase");
     const data = await offline(db, bounds, name);
     await writeFile(values.offline, data, { flag: "wx", mode: 0o600 });
   }

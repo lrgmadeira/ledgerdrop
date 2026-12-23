@@ -9,23 +9,18 @@ if [[ -n ${SSH_CONNECTION:-} && ${SSH_CONNECTION##* } != 22 ]]; then
   exit 1
 fi
 ss -H -ltn 'sport = :22' | grep -q . || { echo "SSH must be listening on port 22" >&2; exit 1; }
+if [[ -f /var/backups/bancagrid/.shared-proxy || -n $(ss -H -ltnp 'sport = :443 or sport = :80' | grep -v docker-proxy) ]]; then
+  echo "Use shared-vps-setup.sh on a shared host" >&2
+  exit 1
+fi
 export DEBIAN_FRONTEND=noninteractive
 apt-get update
 apt-get install -y ca-certificates curl git ufw fail2ban unattended-upgrades age cron
-install -d -m 0755 /etc/apt/keyrings /opt/ledgerdrop
-install -d -m 0700 /var/backups/ledgerdrop
-curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
-chmod 0644 /etc/apt/keyrings/docker.asc
-cat >/etc/apt/sources.list.d/docker.sources <<EOF
-Types: deb
-URIs: https://download.docker.com/linux/ubuntu
-Suites: $VERSION_CODENAME
-Components: stable
-Architectures: $(dpkg --print-architecture)
-Signed-By: /etc/apt/keyrings/docker.asc
-EOF
-apt-get update
-apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+install -d -m 0755 /etc/apt/keyrings /opt/bancagrid
+install -d -m 0700 /var/backups/bancagrid
+source "$(dirname "$(realpath "$0")")/docker-install.sh"
+install_packages() { apt-get install -y "$@"; }
+install_docker
 # Never erase existing host rules or lock out an administrator.
 if ufw show added | grep '^ufw ' | grep -Ev '^ufw allow (22/tcp|80/tcp|443/tcp|443/udp)$'; then
   echo "Existing UFW rules outside the dedicated VPS profile. Review them before continuing." >&2
@@ -38,7 +33,7 @@ ufw allow 443/udp
 ufw default deny incoming
 ufw default allow outgoing
 ufw --force enable
-cat >/etc/fail2ban/jail.d/ledgerdrop.local <<'EOF'
+cat >/etc/fail2ban/jail.d/bancagrid.local <<'EOF'
 [sshd]
 enabled = true
 backend = systemd

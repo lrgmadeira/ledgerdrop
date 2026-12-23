@@ -22,13 +22,17 @@ export async function generateMetadata({
   if (!isLocale(candidate)) return {};
   const copy = messages(candidate);
   return {
-    title: copy.title.replace("\n", " ") + " | LedgerDrop",
+    title: copy.title.replace("\n", " ") + " | BancaGrid",
     description: copy.intro,
     robots: rollout().robots(candidate),
     metadataBase: new URL(origin),
+    applicationName: "BancaGrid",
+    icons: { icon: { url: "/bancagrid.svg", type: "image/svg+xml" } },
     alternates: alternate(candidate, ""),
     openGraph: {
-      title: copy.title.replace("\n", " "),
+      siteName: "BancaGrid",
+      url: alternate(candidate, "").canonical,
+      title: copy.title.replace("\n", " ") + " | BancaGrid",
       description: copy.intro,
       locale: candidate,
     },
@@ -56,6 +60,12 @@ export default async function LocaleLayout({
             <Link className="text-sm underline" href={`/${locale}/privacy`}>
               {guidance[locale].privacy}
             </Link>
+            <a
+              className="ml-4 text-sm underline"
+              href="mailto:support@bancagrid.com"
+            >
+              support@bancagrid.com
+            </a>
             <Help locale={locale} />
           </footer>
         </div>

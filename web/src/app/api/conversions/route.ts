@@ -28,7 +28,7 @@ export async function POST(request: NextRequest): Promise<Response> {
   if (
     !Number.isSafeInteger(contentLength) ||
     contentLength <= 0 ||
-    contentLength > env.UPLOAD_MAX_BYTES * 10 + 65536
+    contentLength > (env.UPLOAD_BODY_LIMIT ?? env.UPLOAD_MAX_BYTES * 10 + 65536)
   )
     return NextResponse.json({ error: "upload_too_large" }, { status: 413 });
   const form = await request.formData().catch(() => null);

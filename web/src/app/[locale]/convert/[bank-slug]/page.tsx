@@ -1,3 +1,4 @@
+import { Brand } from "@/components/brand";
 import { rollout, canonicalSlug } from "@/lib/pilot";
 import { permanentRedirect } from "next/navigation";
 import Link from "next/link";
@@ -34,10 +35,15 @@ export async function generateMetadata(props: Props) {
   const { bank, locale, title, description, alternates } = await resolve(props);
   return {
     robots: rollout().robots(locale, bank.slug),
-    title: title + " | LedgerDrop",
+    title: title + " | BancaGrid",
     description,
     alternates,
-    openGraph: { title, description, url: alternates.canonical },
+    openGraph: {
+      siteName: "BancaGrid",
+      title: title + " | BancaGrid",
+      description,
+      url: alternates.canonical,
+    },
   };
 }
 export default async function Converter(props: Props) {
@@ -59,7 +65,7 @@ export default async function Converter(props: Props) {
       },
       {
         "@type": "SoftwareApplication",
-        name: "LedgerDrop",
+        name: "BancaGrid",
         url: alternates.canonical,
         description,
         applicationCategory: "FinanceApplication",
@@ -82,9 +88,7 @@ export default async function Converter(props: Props) {
         }}
       />
       <header className="topbar">
-        <Link className="brand" href={`/${locale}`}>
-          <span className="brand-mark">L</span>ledgerdrop
-        </Link>
+        <Brand locale={locale} />
         <Link className="text-sm" href={`/${locale}/banks`}>
           {t.directory}
         </Link>
