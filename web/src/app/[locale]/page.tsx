@@ -1,3 +1,5 @@
+import { rollout } from "@/lib/pilot";
+import { guidance } from "@/lib/guidance";
 import { copy } from "@/lib/bank-copy";
 import { PlanPicker } from "@/components/plans";
 import Link from "next/link";
@@ -26,7 +28,11 @@ export default async function Home({
           <a href="#how">{t.how}</a>
           <a href="#pricing">{t.pricing}</a>
           <Link href={`/${candidate}/dashboard`}>{t.dashboard}</Link>
-          <LocalePicker locale={candidate} label={t.locale} />
+          <LocalePicker
+            languages={rollout().languages}
+            locale={candidate}
+            label={t.locale}
+          />
         </nav>
       </header>
       <section className="hero shell">
@@ -35,11 +41,7 @@ export default async function Home({
             <i />
             {t.eyebrow}
           </span>
-          <h1>
-            {t.title.split("\n").map((line) => (
-              <span key={line}>{line}</span>
-            ))}
-          </h1>
+          <h1>{t.title}</h1>
           <p className="intro">{t.intro}</p>
           <div className="hero-meta">
             <span className="check">✓</span> {t.step2}{" "}
@@ -49,8 +51,8 @@ export default async function Home({
         <div className="upload-card">
           <div className="card-kicker">
             <span className="file-icon">↥</span>
-            <span>LEDGERDROP CONVERTER</span>
-            <span className="secure-badge">SECURE</span>
+            <span>{guidance[candidate].converter}</span>
+            <span className="secure-badge">{guidance[candidate].secure}</span>
           </div>
           <UploadForm
             locale={candidate}
@@ -62,7 +64,19 @@ export default async function Home({
             }}
           />
           <div className="card-footer">
-            <span className="lock-icon">⌑</span>
+            <svg
+              className="lock-icon"
+              aria-hidden="true"
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+            >
+              <rect x="4" y="10" width="16" height="12" rx="3" />
+              <path d="M7 10V7a5 5 0 0 1 10 0v3M12 15v2" />
+            </svg>
             {t.notice}
           </div>
         </div>
@@ -70,7 +84,7 @@ export default async function Home({
           <Link href={`/${candidate}/banks`}>
             {copy[candidate].directory} →
           </Link>
-          <span>01 — 08 LANGUAGES</span>
+          <span>PDF → XLSX · CSV</span>
         </div>
       </section>
       <section className="how shell" id="how">

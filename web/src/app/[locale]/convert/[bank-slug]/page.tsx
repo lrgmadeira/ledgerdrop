@@ -88,7 +88,11 @@ export default async function Converter(props: Props) {
         <Link className="text-sm" href={`/${locale}/banks`}>
           {t.directory}
         </Link>
-        <LocalePicker locale={locale} label={m.locale} />
+        <LocalePicker
+          languages={rollout().languages}
+          locale={locale}
+          label={m.locale}
+        />
       </header>
       <section className="hero shell bank-convert">
         <div className="hero-copy">
@@ -109,7 +113,7 @@ export default async function Converter(props: Props) {
             locale={locale}
             defaultFormat={bank.preset}
             labels={{
-              upload: t.action,
+              upload: m.upload,
               noUpload: m.noUpload,
               error: t.error,
               queued: t.pending,

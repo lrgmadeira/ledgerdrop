@@ -1,3 +1,5 @@
+import { rollout } from "@/lib/pilot";
+import { LocalePicker } from "@/components/locale-picker";
 import { Help } from "@/components/help";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -117,16 +119,23 @@ export default async function Dashboard({
         <Link className="brand" href={`/${locale}`}>
           <span className="brand-mark">L</span> ledgerdrop
         </Link>
-        {user ? (
-          <form action="/api/auth" method="post">
-            {hidden}
-            <button name="action" value="logout">
-              {pt ? "Sair" : "Sign out"}
-            </button>
-          </form>
-        ) : (
-          <Link href={`/${locale}`}>{t.convertAnother}</Link>
-        )}
+        <nav>
+          {user ? (
+            <form action="/api/auth" method="post">
+              {hidden}
+              <button name="action" value="logout">
+                {pt ? "Sair" : "Sign out"}
+              </button>
+            </form>
+          ) : (
+            <Link href={`/${locale}`}>{t.convertAnother}</Link>
+          )}
+          <LocalePicker
+            languages={rollout().languages}
+            locale={locale}
+            label={t.locale}
+          />
+        </nav>
       </header>
       <section className="shell dashboard">
         <h1>{t.dashboardTitle}</h1>

@@ -23,8 +23,7 @@ const english = {
   checkout: "Buy credits",
   dashboard: "Credit dashboard",
   locale: "Language",
-  notice:
-    "Your documents stay private and are removed after the retention period.",
+  notice: guidance.en.retention,
   status: "Upload queued",
   queued: "Your PDF was securely queued for extraction.",
   error: "We could not accept this upload. Please try again.",
@@ -64,8 +63,6 @@ const translated: Partial<Record<Locale, Partial<typeof english>>> = {
     checkout: "Comprar créditos",
     dashboard: "Painel de créditos",
     locale: "Idioma",
-    notice:
-      "Os documentos permanecem privados e são eliminados após o período de retenção.",
     dashboardTitle: "Painel de créditos",
     available: "créditos disponíveis",
     perDocument: "Um crédito por página PDF",
@@ -292,6 +289,6 @@ export function messages(locale: Locale): typeof english {
     step1Body: g.free,
     step2Body: g.review,
     step3Body: g.excel,
-    notice: g.host,
+    notice: g.retention,
   };
 }

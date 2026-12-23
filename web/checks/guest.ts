@@ -11,6 +11,23 @@ assert.equal(process.env.LEDGERDROP_CI, "1");
 const url = "http://127.0.0.1:3000/api/conversions";
 const origin = process.env.APP_URL!;
 const site = new URL(url).origin;
+for (const path of ["/pt", "/pt/convert/sparkasse", "/pt/dashboard"]) {
+  const page = await fetch(site + path);
+  assert.equal(page.status, 200);
+  const markup = await page.text();
+  const picker = markup.match(
+    /<header[^>]*>[\s\S]*?<select[^>]*>([\s\S]*?)<\/select>/,
+  )?.[1];
+  assert.ok(picker);
+  assert.deepEqual(
+    [...picker.matchAll(/value="([a-z]+)"/g)].map((m) => m[1]),
+    ["en", "pt"],
+  );
+  assert.match(
+    markup,
+    /<button class="button upload-button"(?![^>]*disabled)[^>]*>Escolher ficheiros PDF/,
+  );
+}
 const landing = await fetch(site + "/pt/convert/sparkasse");
 assert.equal(landing.status, 200);
 const html = await landing.text();

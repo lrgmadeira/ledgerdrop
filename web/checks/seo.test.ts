@@ -7,13 +7,34 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { banks, bankIndex, countries, markets } from "../src/lib/banks";
 import { locales, isLocale } from "../src/lib/locales";
-import { bankContent } from "../src/lib/bank-copy";
+import { messages } from "../src/lib/messages";
+import { guidance } from "../src/lib/guidance";
+import { copy, bankContent } from "../src/lib/bank-copy";
 import { editorRows } from "../src/lib/ads";
 import { csv } from "../src/lib/csv";
 import { alternate, origin } from "../src/lib/seo";
 import sitemap from "../src/app/sitemap";
 import robots from "../src/app/robots";
 import { landing, cost } from "../src/lib/attribution";
+
+test("all locales describe conversion, retention and both consent choices", () => {
+  for (const locale of locales) {
+    const home = messages(locale);
+    const card = guidance[locale];
+    const consent = copy[locale];
+    assert.match(home.title, /pdf/i);
+    assert.match(home.title, /Excel/);
+    assert.match(home.title, /CSV/);
+    assert.match(home.notice, /30/);
+    assert.doesNotMatch(home.notice, /VPS/i);
+    assert.match(card.host, /VPS/i);
+    assert.match(card.converter, /LedgerDrop/);
+    assert.ok(card.secure && consent.allow && consent.decline);
+    assert.notEqual(consent.allow, consent.decline);
+    assert.notEqual(home.upload, consent.action);
+    assert.match(consent.privacy, /cookie/i);
+  }
+});
 
 const full = rollout({ ...process.env, PILOT_MODE: "false" });
 test("bank catalog covers all markets with localized metadata", () => {

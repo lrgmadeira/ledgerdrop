@@ -1,11 +1,13 @@
 "use client";
-import { locales, localeNames, type Locale } from "@/lib/locales";
+import { localeNames, type Locale } from "@/lib/locales";
 export function LocalePicker({
   locale,
   label,
+  languages,
 }: {
   locale: Locale;
   label: string;
+  languages: readonly Locale[];
 }): React.ReactElement {
   return (
     <label className="language-select">
@@ -18,10 +20,17 @@ export function LocalePicker({
             window.location.pathname.replace(
               /^\/[a-z]{2}/,
               "/" + event.target.value,
-            ) + window.location.search;
+            ) +
+            window.location.search +
+            window.location.hash;
         }}
       >
-        {locales.map((code) => (
+        {!languages.includes(locale) && (
+          <option value={locale} disabled hidden>
+            {localeNames[locale]}
+          </option>
+        )}
+        {languages.map((code) => (
           <option key={code} value={code}>
             {localeNames[code]}
           </option>

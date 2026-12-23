@@ -5,7 +5,7 @@ import { copy } from "@/lib/bank-copy";
 import { JobPreview } from "./preview";
 import type { Locale } from "@/lib/locales";
 import { z } from "zod";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 export function UploadForm({
   labels,
@@ -16,6 +16,7 @@ export function UploadForm({
   defaultFormat?: string;
   labels: { upload: string; noUpload: string; queued: string; error: string };
 }): React.ReactElement {
+  const picker = useRef<HTMLInputElement>(null);
   const [jobs, setJobs] = useState<string[]>([]);
   const [files, setFiles] = useState<FileList | null>(null);
   const [message, setMessage] = useState("");
@@ -24,7 +25,11 @@ export function UploadForm({
     event: React.FormEvent<HTMLFormElement>,
   ): Promise<void> {
     event.preventDefault();
-    if (!files?.length) return;
+    if (busy) return;
+    if (!files?.length) {
+      picker.current?.click();
+      return;
+    }
     setBusy(true);
     setMessage("");
     const form = event.currentTarget;
@@ -63,7 +68,10 @@ export function UploadForm({
           onDragOver={(e) => e.preventDefault()}
           onDrop={(e) => {
             e.preventDefault();
-            if (e.dataTransfer.files.length) setFiles(e.dataTransfer.files);
+            if (!busy && e.dataTransfer.files.length) {
+              setMessage("");
+              setFiles(e.dataTransfer.files);
+            }
           }}
         >
           <span className="upload-arrow">↑</span>
@@ -76,11 +84,16 @@ export function UploadForm({
           </strong>
           <span>{labels.noUpload}</span>
           <input
+            ref={picker}
+            disabled={busy}
             type="file"
             name="files"
             accept="application/pdf,.pdf"
             multiple
-            onChange={(event) => setFiles(event.target.files)}
+            onChange={(event) => {
+              setMessage("");
+              setFiles(event.target.files);
+            }}
           />
         </label>
         <p className="my-2 text-xs">
@@ -88,10 +101,16 @@ export function UploadForm({
         </p>
         <button
           className="button upload-button"
-          disabled={busy || !files?.length}
+          type="submit"
+          disabled={busy}
+          aria-busy={busy}
         >
-          {busy ? copy[locale].pending : labels.upload}
-          <span>↗</span>
+          {busy
+            ? copy[locale].pending
+            : files?.length
+              ? copy[locale].action
+              : labels.upload}
+          <span aria-hidden="true">↗</span>
         </button>
         <div className="upload-result" aria-live="polite">
           {message}

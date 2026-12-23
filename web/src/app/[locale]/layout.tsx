@@ -9,7 +9,7 @@ import { Attribution } from "@/components/attribution";
 import { alternate, origin } from "@/lib/seo";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { isLocale, locales, localeNames } from "@/lib/locales";
+import { isLocale } from "@/lib/locales";
 import { messages } from "@/lib/messages";
 import "../globals.css";
 
@@ -44,27 +44,22 @@ export default async function LocaleLayout({
   const { locale } = await params;
   if (!isLocale(locale)) notFound();
   return (
-    <html lang={locale}>
+    <html lang={locale} suppressHydrationWarning>
       <body>
-        <EntryPrice
-          cents={experiment((await cookies()).get("ld_price")?.value).cents}
-        >
-          {children}
-        </EntryPrice>
-        <footer className="shell pb-6">
-          <Link className="text-sm underline" href={`/${locale}/privacy`}>
-            {guidance[locale].privacy}
-          </Link>
-          <Help locale={locale} />
-        </footer>
-        <Attribution locale={locale} />
-        <div className="sr-only" aria-label="Available languages">
-          {locales.map((code) => (
-            <a key={code} href={`/${code}`}>
-              {localeNames[code]}
-            </a>
-          ))}
+        <div className="site-content">
+          <EntryPrice
+            cents={experiment((await cookies()).get("ld_price")?.value).cents}
+          >
+            {children}
+          </EntryPrice>
+          <footer className="shell pb-6">
+            <Link className="text-sm underline" href={`/${locale}/privacy`}>
+              {guidance[locale].privacy}
+            </Link>
+            <Help locale={locale} />
+          </footer>
         </div>
+        <Attribution locale={locale} />
       </body>
     </html>
   );

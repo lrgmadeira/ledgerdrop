@@ -3,6 +3,9 @@ export const guidance: Record<
   Locale,
   Record<
     | "title"
+    | "converter"
+    | "secure"
+    | "retention"
     | "review"
     | "free"
     | "verified"
@@ -33,7 +36,11 @@ export const guidance: Record<
   >
 > = {
   en: {
-    title: "Check your bank statements",
+    title: "Convert PDF bank statements to Excel & CSV",
+    converter: "LedgerDrop converter",
+    secure: "Secure",
+    retention:
+      "We process your files in memory on our servers for up to 30 minutes. You can delete them sooner from the preview.",
     review:
       "Totals and running balances are checked automatically. Review flagged rows before importing.",
     free: "Free preview of page 1 only. Up to five rows. Full extraction uses credits.",
@@ -64,7 +71,11 @@ export const guidance: Record<
     invalid: "Incorrect PDF or password required. Upload an unlocked copy.",
   },
   pt: {
-    title: "Confira os seus extratos",
+    title: "Converta extratos bancários PDF em Excel e CSV",
+    converter: "Conversor LedgerDrop",
+    secure: "Seguro",
+    retention:
+      "Processamos os seus ficheiros em memória nos nossos servidores durante até 30 minutos. Pode eliminá-los mais cedo na pré-visualização.",
     review:
       "Os totais e saldos intermédios são verificados automaticamente. Reveja as linhas assinaladas antes de importar.",
     free: "Prévia gratuita da primeira página, até cinco movimentos. A extração completa utiliza créditos.",
@@ -96,7 +107,11 @@ export const guidance: Record<
     invalid: "PDF inválido ou protegido. Envie uma cópia sem palavra-passe.",
   },
   es: {
-    title: "Revisa tus extractos",
+    title: "Convierte extractos bancarios en PDF a Excel y CSV",
+    converter: "Conversor LedgerDrop",
+    secure: "Seguro",
+    retention:
+      "Procesamos tus archivos en la memoria de nuestros servidores durante un máximo de 30 minutos. Puedes borrarlos antes desde la vista previa.",
     review:
       "Comprobamos automáticamente los totales y saldos intermedios. Revisa las filas marcadas antes de importar.",
     free: "Vista previa gratuita de la primera página, hasta cinco filas. La extracción completa usa créditos.",
@@ -128,7 +143,11 @@ export const guidance: Record<
     invalid: "PDF inválido o protegido. Envía una copia desbloqueada.",
   },
   fr: {
-    title: "Vérifiez vos relevés",
+    title: "Convertissez vos relevés bancaires PDF en Excel et CSV",
+    converter: "Convertisseur LedgerDrop",
+    secure: "Sécurisé",
+    retention:
+      "Vos fichiers sont traités en mémoire sur nos serveurs pendant 30 minutes maximum. Vous pouvez les supprimer plus tôt depuis l’aperçu.",
     review:
       "Les totaux et soldes intermédiaires sont contrôlés automatiquement. Vérifiez les lignes signalées avant import.",
     free: "Aperçu gratuit de la première page, cinq lignes maximum. L’extraction complète utilise des crédits.",
@@ -160,7 +179,11 @@ export const guidance: Record<
     invalid: "PDF invalide ou protégé. Envoyez une copie déverrouillée.",
   },
   de: {
-    title: "Kontoauszüge prüfen",
+    title: "PDF-Kontoauszüge in Excel und CSV umwandeln",
+    converter: "LedgerDrop-Konverter",
+    secure: "Sicher",
+    retention:
+      "Wir verarbeiten Ihre Dateien bis zu 30 Minuten im Arbeitsspeicher unserer Server. Sie können sie in der Vorschau früher löschen.",
     review:
       "Summen und laufende Salden werden automatisch geprüft. Markierte Zeilen vor dem Import prüfen.",
     free: "Kostenlose Vorschau der ersten Seite mit bis zu fünf Zeilen. Die vollständige Verarbeitung kostet Guthaben.",
@@ -192,7 +215,11 @@ export const guidance: Record<
     invalid: "PDF ungültig oder geschützt. Ungeschützte Kopie hochladen.",
   },
   it: {
-    title: "Verifica gli estratti conto",
+    title: "Converti gli estratti conto PDF in Excel e CSV",
+    converter: "Convertitore LedgerDrop",
+    secure: "Sicuro",
+    retention:
+      "Elaboriamo i tuoi file nella memoria dei nostri server per un massimo di 30 minuti. Puoi eliminarli prima dall’anteprima.",
     review:
       "Totali e saldi progressivi vengono verificati automaticamente. Controlla le righe segnalate prima di importare.",
     free: "Anteprima gratuita della prima pagina, fino a cinque righe. L’estrazione completa usa crediti.",
@@ -224,7 +251,11 @@ export const guidance: Record<
     invalid: "PDF non valido o protetto. Invia una copia sbloccata.",
   },
   nl: {
-    title: "Controleer je afschriften",
+    title: "Zet bankafschriften in pdf om naar Excel en CSV",
+    converter: "LedgerDrop-converter",
+    secure: "Veilig",
+    retention:
+      "We verwerken je bestanden maximaal 30 minuten in het geheugen van onze servers. Je kunt ze eerder verwijderen in de voorbeeldweergave.",
     review:
       "Totalen en tussensaldi worden automatisch gecontroleerd. Controleer gemarkeerde regels vóór de import.",
     free: "Gratis voorbeeld van pagina één, maximaal vijf regels. Volledige verwerking kost credits.",
@@ -256,7 +287,11 @@ export const guidance: Record<
     invalid: "Ongeldige of beveiligde pdf. Upload een ontgrendelde kopie.",
   },
   pl: {
-    title: "Sprawdź wyciągi bankowe",
+    title: "Konwertuj wyciągi bankowe PDF do formatów Excel i CSV",
+    converter: "Konwerter LedgerDrop",
+    secure: "Bezpiecznie",
+    retention:
+      "Przetwarzamy pliki w pamięci naszych serwerów przez maksymalnie 30 minut. Możesz je wcześniej usunąć w podglądzie.",
     review:
       "Automatycznie sprawdzamy sumy i salda po operacjach. Przed importem przejrzyj oznaczone wiersze.",
     free: "Bezpłatny podgląd pierwszej strony do pięciu wierszy. Pełne przetwarzanie zużywa kredyty.",

@@ -1,6 +1,8 @@
 "use client";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import Link from "next/link";
+import { guidance } from "@/lib/guidance";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { copy } from "@/lib/bank-copy";
 import type { Locale } from "@/lib/locales";
 
@@ -42,10 +44,20 @@ export function Attribution({ locale }: { locale: Locale }) {
   const path = usePathname();
   const [open, setOpen] = useState(false);
   const t = copy[locale];
+  const scroll = useRef(0);
+  // Only the content above the consent bar scrolls while it is open.
+  useLayoutEffect(() => {
+    const content = document.querySelector(".site-content");
+    if (open) content?.scrollTo({ top: scroll.current, behavior: "instant" });
+    else if (scroll.current)
+      window.scrollTo({ top: scroll.current, behavior: "instant" });
+  }, [open]);
   useEffect(() => {
     const choice = measurementChoice();
-    if (!choice) setOpen(true);
-    else if (
+    if (!choice) {
+      scroll.current = window.scrollY;
+      setOpen(true);
+    } else if (
       choice === "yes" &&
       (path === "/" + locale ||
         path.endsWith("/dashboard") ||
@@ -61,23 +73,37 @@ export function Attribution({ locale }: { locale: Locale }) {
       allow = false;
     }
     save(allow, locale, path);
+    scroll.current = document.querySelector(".site-content")?.scrollTop ?? 0;
     setOpen(false);
   }
   return open ? (
-    <aside className="fixed bottom-3 left-3 right-3 z-20 max-w-lg rounded-xl border bg-white p-4 shadow-lg text-sm">
-      <p>{t.privacy}</p>
-      <div className="flex gap-4 mt-2">
-        <button className="underline" onClick={() => decide(true)}>
-          {t.allow}
-        </button>
-        <button className="underline" onClick={() => decide(false)}>
-          {t.decline}
-        </button>
+    <aside className="consent-bar" aria-labelledby="consent-message">
+      <div className="shell consent-inner">
+        <p id="consent-message">
+          {t.privacy}{" "}
+          <Link className="underline" href={`/${locale}/privacy`}>
+            {guidance[locale].privacy}
+          </Link>
+        </p>
+        <div className="consent-actions">
+          <button type="button" onClick={() => decide(false)}>
+            {t.decline}
+          </button>
+          <button type="button" onClick={() => decide(true)}>
+            {t.allow}
+          </button>
+        </div>
       </div>
     </aside>
   ) : (
     <div className="shell pb-4">
-      <button className="text-xs underline" onClick={() => setOpen(true)}>
+      <button
+        className="text-xs underline"
+        onClick={() => {
+          scroll.current = window.scrollY;
+          setOpen(true);
+        }}
+      >
         Google Ads · {t.allow} / {t.decline}
       </button>
     </div>

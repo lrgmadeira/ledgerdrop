@@ -1,3 +1,4 @@
+import { messages } from "@/lib/messages";
 import { rollout } from "@/lib/pilot";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -29,7 +30,11 @@ export default async function Directory({ params }: Props) {
         <Link className="brand" href={`/${locale}`}>
           LedgerDrop
         </Link>
-        <LocalePicker locale={locale} label={copy[locale].directory} />
+        <LocalePicker
+          languages={policy.languages}
+          locale={locale}
+          label={messages(locale).locale}
+        />
       </header>
       <section className="shell py-12">
         <h1 className="text-4xl font-semibold">{copy[locale].directory}</h1>

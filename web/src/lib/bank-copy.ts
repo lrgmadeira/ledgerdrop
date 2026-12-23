@@ -39,10 +39,10 @@ export const copy: Record<Locale, Text> = {
       "Preview five rows for free. Unlock all formats for one credit per PDF page. {c} is the usual currency for this market, not a conversion rate.",
     ],
     notice: "Text and, when needed, page images are sent to OpenAI.",
-    allow: "Allow",
+    allow: "Accept",
     decline: "Decline",
     privacy:
-      "Allow campaign and click IDs to measure purchases and share conversion values with Google Ads?",
+      "May we use analytics cookies to measure how our Google Ads campaigns perform?",
     error: "Upload failed. Check the PDF and retry.",
     pending: "Processing PDF",
     action: "Preview statement",
@@ -72,7 +72,7 @@ export const copy: Record<Locale, Text> = {
     allow: "Aceitar",
     decline: "Recusar",
     privacy:
-      "Permite guardar a campanha e o identificador do clique para medir compras e partilhar valores de conversão com o Google Ads?",
+      "Aceita cookies de medição para avaliarmos o desempenho das nossas campanhas no Google Ads?",
     error: "Não foi possível enviar o PDF. Verifique o ficheiro.",
     pending: "A processar o PDF",
     action: "Pré-visualizar extrato",
@@ -101,7 +101,7 @@ export const copy: Record<Locale, Text> = {
     allow: "Aceptar",
     decline: "Rechazar",
     privacy:
-      "¿Permites guardar la campaña y el ID de clic para medir compras y compartir valores de conversión con Google Ads?",
+      "¿Aceptas cookies de análisis para medir el rendimiento de nuestras campañas de Google Ads?",
     error: "Comprueba el PDF e inténtalo de nuevo.",
     pending: "Procesando PDF",
     action: "Vista previa",
@@ -131,7 +131,7 @@ export const copy: Record<Locale, Text> = {
     allow: "Accepter",
     decline: "Refuser",
     privacy:
-      "Acceptez-vous le stockage de la campagne et de l’identifiant de clic pour mesurer les achats et partager les valeurs de conversion avec Google Ads ?",
+      "Acceptez-vous les cookies de mesure pour évaluer les performances de nos campagnes Google Ads ?",
     error: "Vérifiez le PDF et réessayez.",
     pending: "Traitement du PDF",
     action: "Afficher un aperçu",
@@ -157,10 +157,10 @@ export const copy: Record<Locale, Text> = {
       "Fünf Buchungen sind kostenlos sichtbar. Ein Credit pro Seite schaltet alle Formate frei. {c} ist die übliche Währung. Es erfolgt keine Umrechnung.",
     ],
     notice: "Text und bei Bedarf Seitenbilder werden an OpenAI gesendet.",
-    allow: "Zulassen",
+    allow: "Akzeptieren",
     decline: "Ablehnen",
     privacy:
-      "Kampagne und Klick-ID speichern, um Käufe zu messen und Conversion-Werte mit Google Ads zu teilen?",
+      "Dürfen wir mit Analyse-Cookies den Erfolg unserer Google Ads-Kampagnen messen?",
     error: "PDF prüfen und erneut versuchen.",
     pending: "PDF wird verarbeitet",
     action: "Vorschau anzeigen",
@@ -190,7 +190,7 @@ export const copy: Record<Locale, Text> = {
     allow: "Accetta",
     decline: "Rifiuta",
     privacy:
-      "Autorizzi il salvataggio della campagna e dell’ID clic per misurare gli acquisti e condividere i valori di conversione con Google Ads?",
+      "Accetti i cookie di analisi per misurare i risultati delle nostre campagne Google Ads?",
     error: "Controlla il PDF e riprova.",
     pending: "Elaborazione PDF",
     action: "Mostra anteprima",
@@ -217,10 +217,10 @@ export const copy: Record<Locale, Text> = {
     ],
     notice:
       "Tekst en zo nodig pagina-afbeeldingen worden naar OpenAI gestuurd.",
-    allow: "Toestaan",
+    allow: "Accepteren",
     decline: "Weigeren",
     privacy:
-      "Mogen we de campagne en klik-ID bewaren om aankopen te meten en conversiewaarden met Google Ads te delen?",
+      "Mogen we met analytische cookies de resultaten van onze Google Ads-campagnes meten?",
     error: "Controleer de pdf en probeer opnieuw.",
     pending: "Pdf wordt verwerkt",
     action: "Voorbeeld bekijken",
@@ -246,10 +246,10 @@ export const copy: Record<Locale, Text> = {
       "Pięć wierszy w bezpłatnym podglądzie. Jeden kredyt za stronę odblokowuje wszystkie formaty. {c} to typowa waluta. Nie przeliczamy walut.",
     ],
     notice: "Tekst i w razie potrzeby obrazy stron są wysyłane do OpenAI.",
-    allow: "Zezwól",
+    allow: "Akceptuję",
     decline: "Odrzuć",
     privacy:
-      "Czy zezwalasz na zapis kampanii i identyfikatora kliknięcia do pomiaru zakupów i udostępniania wartości konwersji Google Ads?",
+      "Czy zgadzasz się na analityczne pliki cookie, żebyśmy mogli mierzyć skuteczność kampanii Google Ads?",
     error: "Sprawdź PDF i spróbuj ponownie.",
     pending: "Przetwarzanie PDF",
     action: "Pokaż podgląd",
