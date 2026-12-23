@@ -6,7 +6,6 @@ const schema = z.object({
   EXTRACTOR_URL: z.string().url(),
   SESSION_SECRET: z.string().min(32),
   UPLOAD_MAX_BYTES: z.coerce.number().int().positive().default(20_971_520),
-  DOCUMENT_RETENTION_DAYS: z.coerce.number().int().positive().default(7),
   STRIPE_SECRET_KEY: z.string().optional(),
   STRIPE_WEBHOOK_SECRET: z.string().optional(),
 });
@@ -24,7 +23,6 @@ export const env = schema.parse({
   EXTRACTOR_URL: source.EXTRACTOR_URL,
   SESSION_SECRET: source.SESSION_SECRET,
   UPLOAD_MAX_BYTES: source.UPLOAD_MAX_BYTES,
-  DOCUMENT_RETENTION_DAYS: source.DOCUMENT_RETENTION_DAYS,
   STRIPE_SECRET_KEY: source.STRIPE_SECRET_KEY,
   STRIPE_WEBHOOK_SECRET: source.STRIPE_WEBHOOK_SECRET,
 });

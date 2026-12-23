@@ -8,7 +8,7 @@ from pydantic import Field
 
 from app.exports import write_exports
 from app.models import Issue, Strict, Transaction
-from app.pdf_service import JOB_DATA_DIR, InvalidPDF, read_pdf
+from app.pdf_service import JOB_DATA_DIR, InvalidPDF, read_pdf, usage_file
 
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 
@@ -36,6 +36,7 @@ def convert(request: ConversionRequest, authorization: str = Header(default=""))
     if not secrets.compare_digest("Bearer " + os.environ["EXTRACTOR_SECRET"], authorization):
         raise HTTPException(403, "Unauthorized")
     base = JOB_DATA_DIR / str(request.job_id)
+    context = usage_file.set(base.with_suffix(".usage"))
     try:
         result, count, vision = read_pdf(base.with_suffix(".pdf"))
         output = Preview(
@@ -53,3 +54,5 @@ def convert(request: ConversionRequest, authorization: str = Header(default=""))
         raise HTTPException(422, str(exc)) from exc
     except Exception:
         raise HTTPException(503, "Conversion unavailable.") from None
+    finally:
+        usage_file.reset(context)

@@ -1,3 +1,4 @@
+import { track } from "@/lib/attribution";
 import { randomUUID } from "node:crypto";
 import { mkdir, writeFile, unlink } from "node:fs/promises";
 import path from "node:path";
@@ -62,7 +63,7 @@ export async function POST(request: NextRequest): Promise<Response> {
       );
   }
   const session = userId ? { id: null, userId } : await ensureGuest();
-  const expiry = new Date(Date.now() + env.DOCUMENT_RETENTION_DAYS * 86400000);
+  const expiry = new Date(Date.now() + 30 * 60_000);
   await mkdir(storageDir, { recursive: true, mode: 0o700 });
   const created: Array<{ id: string; storageKey: string; file: File }> = [];
 
@@ -76,7 +77,7 @@ export async function POST(request: NextRequest): Promise<Response> {
       await writeFile(target, bytes, { flag: "wx", mode: 0o600 });
     }
     await db.transaction(async (tx) => {
-      for (const item of created)
+      for (const item of created) {
         await tx.insert(conversionJobs).values({
           id: item.id,
           guestSessionId: session.id,
@@ -87,6 +88,8 @@ export async function POST(request: NextRequest): Promise<Response> {
           storageKey: item.storageKey,
           expiresAt: expiry,
         });
+        await track(tx, "pdf_uploaded", item.id, session.id);
+      }
     });
 
     await conversionQueue

@@ -2,6 +2,7 @@ import base64
 import io
 import json
 import os
+from contextvars import ContextVar
 from pathlib import Path
 
 import httpx
@@ -12,6 +13,7 @@ from pypdf import PdfReader
 from app.models import Page, Result
 from app.reconcile import reconcile
 
+usage_file: ContextVar[Path | None] = ContextVar("usage_file", default=None)
 JOB_DATA_DIR = Path(os.getenv("JOB_DATA_DIR", "/var/lib/ledgerdrop/jobs"))
 MAX_BYTES = int(os.getenv("UPLOAD_MAX_BYTES", "20971520"))
 MAX_PAGES = int(os.getenv("PDF_MAX_PAGES", "30"))
@@ -96,7 +98,20 @@ def extract(words: str | None, png: bytes | None) -> Page:
         },
     )
     response.raise_for_status()
-    choice = response.json()["choices"][0]
+    body = response.json()
+    target = usage_file.get()
+    if target is not None:
+        usage = body.get("usage") or {}
+        entry = {
+            "id": body["id"],
+            "model": body["model"],
+            "input": usage.get("prompt_tokens"),
+            "cached": (usage.get("prompt_tokens_details") or {}).get("cached_tokens", 0),
+            "output": usage.get("completion_tokens"),
+        }
+        with target.open("a", encoding="utf-8") as log:
+            log.write(json.dumps(entry) + "\n")
+    choice = body["choices"][0]
     if choice["finish_reason"] != "stop" or not choice["message"].get("content"):
         raise ValueError("incomplete response")
     return Page.model_validate_json(choice["message"]["content"])

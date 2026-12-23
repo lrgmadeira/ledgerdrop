@@ -31,11 +31,37 @@ Accountant API keys are shown once and replaced on rotation. Send Authorization 
 
 The default limits are 20 MiB and 30 pages per PDF. Unlock encrypted PDFs before upload. Invalid documents fail before model requests. Text extraction runs per page and Vision processes scans and suspect balance intervals. A VERIFIED result means that the reported opening and closing balances and all supplied running balances agree within 0.01. Missing intermediate balances reduce the number of independent checks. Arithmetic cannot detect all omissions, especially cancelling amounts. PARTIAL_WARNING exports require review. The workbook summary lists discrepancy locations and values.
 
-This engine handles single-currency bank statements in forward booking order. It does not reconcile invoice batches. Original PDFs are removed after processing. Exports and database previews expire after DOCUMENT_RETENTION_DAYS (default seven). Protect the data volume, database and backups with host encryption and matching retention.
+This engine handles single-currency bank statements in forward booking order. It does not reconcile invoice batches. Original PDFs are removed after processing. New jobs expire 30 minutes from upload. The worker removes expired files and database previews on a 15-second sweep. Monitor worker health and the cleanup backlog. Protect the data volume, database and backups with host encryption and matching retention.
 
 ## Imports
 
 Excel contains typed dates and amounts. Generic EU CSV uses UTF-8 BOM, semicolons and comma decimals, with an alternate point-decimal format. QuickBooks and Xero use comma-separated signed amounts and day-first dates. Choose the matching date format on import. DATEV uses a custom ASCII mapping with Belegdatum, Buchungstext, Umsatz, Soll/Haben-Kennzeichen and WKZ Umsatz. Positive bank movements debit the bank account. Map the bank and counter-account in DATEV. This is not a pre-posted EXTF batch.
+
+## Bank pages and search campaigns
+
+Set NEXT_PUBLIC_APP_URL to the production HTTPS origin before building and exporting. Rebuild when changing domains or catalog data. The typed catalog in `web/src/lib/banks.ts` drives all eight language routes, country grouping, presets, sitemap and campaign priority. The migration command also upserts localized records on startup. The first bank per market is prebuilt in its primary language. Other pages render on first access with daily revalidation. Bank names describe compatible statement sources. Listings do not certify every historical template or imply bank endorsement.
+
+From `web/`, run `pnpm ads:export --top 10 --out ads` for one [Editor CSV](https://support.google.com/google-ads/editor/answer/57747) per market. Add `--country DE` to select one market. International fintechs are included alongside the ranked banks. Search campaigns start paused with a daily budget of 1.00 and a manual maximum CPC of 0.10 in the account currency. Review targeting, budget, trademark permissions and final URLs in Editor before enabling. Enable auto-tagging to receive gclid. The keyword parameter uses ValueTrack.
+
+## Attribution and offline conversions
+
+With opt-in, the most recent tagged landing is retained across direct navigation. Upload and checkout each freeze their attribution so subsequent campaigns cannot take credit for earlier purchases. Country represents the targeted market or bank market, never a geolocation lookup. Declining removes the session's campaign association. Revenue and model accounting continue without click data. The worker clears click IDs, terms and session references after 90 days. Protect advertising exports like personal data and apply a deletion policy to local output and backups.
+
+Set REPORT_DATABASE_URL in an operator-only shell to a password-authenticated PostgreSQL role with SELECT on ad_attribution_events. Use a private connection or verified TLS. Set USD_TO_EUR to EUR per USD for the reporting period, up to six decimal places, and GOOGLE_ADS_CONVERSION_NAME to the exact conversion action. These variables are separate from web credentials. From `web/` run:
+
+```sh
+node --import tsx scripts/attribution-report.ts --from 2026-01-01 --until 2026-02-01 --costs january.costs.json --offline january-clicks.csv > january-summary.csv
+```
+
+Bounds are UTC and the end date is exclusive. Omit dates for all history through now. The optional offline file must be new. It includes consented clicks and gross paid EUR including tax, with stable order IDs for repeat imports. Use the [Google Ads click conversion import](https://support.google.com/google-ads/answer/7012522) and the conversion window for your account. The script does not publish ads or upload data.
+
+Optional expense input is a JSON array with one record per country, bank slug and campaign. Use empty strings for missing dimensions. Include refunds net of recovered tax and include expense-only groups.
+
+```json
+[{"country":"PT","bank":"cgd","campaign":"ld-pt-pt","adSpendCents":1200,"stripeFeesCents":93,"refundCents":0,"otherCents":50}]
+```
+
+Contribution deducts Stripe-reported tax and metered model usage from gross receipts. Net also subtracts the four supplied expenses. Missing expense groups, tax, prices or required FX leave net blank. This estimates campaign profit from supplied costs. Reconcile against provider invoices for credits, discounts or requests that never returned usage. LLM_PRICING_NANO_USD overrides rates by exact response model name using [uncached input, cached input, output] in billionths of a dollar per token. For example, `{"gpt-4o-mini":[150,75,600]}`. Update rates before changing models. Unknown models are flagged.
 
 ## Checks
 

@@ -1,3 +1,4 @@
+import { track } from "@/lib/attribution";
 import { NextRequest, NextResponse } from "next/server";
 import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
@@ -124,17 +125,26 @@ export async function POST(req: NextRequest) {
       { idempotencyKey: key },
     );
     if (!session.url) throw Error();
-    await db
-      .insert(checkouts)
-      .values({
-        id: session.id,
-        guestId: guest.id,
-        userId: guest.userId,
-        jobId: jobId || null,
-        plan: code.data,
-        price,
-      })
-      .onConflictDoNothing();
+    await db.transaction(async (tx) => {
+      await tx
+        .insert(checkouts)
+        .values({
+          id: session.id,
+          guestId: guest.id,
+          userId: guest.userId,
+          jobId: jobId || null,
+          plan: code.data,
+          price,
+        })
+        .onConflictDoNothing();
+      await track(
+        tx,
+        "checkout_started",
+        session.id,
+        guest.id,
+        jobId ? "pdf_uploaded:" + jobId : undefined,
+      );
+    });
     return NextResponse.redirect(session.url, 303);
   } catch {
     return new Response("Checkout is temporarily unavailable.", {

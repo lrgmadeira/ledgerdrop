@@ -1,4 +1,5 @@
 "use client";
+import { measurementChoice } from "./attribution";
 import Link from "next/link";
 import { PlanPicker } from "./plans";
 import { useEffect, useState } from "react";
@@ -48,6 +49,13 @@ export function JobPreview({
         if (job.result) {
           setData(previewSchema.parse(job.result));
           setUnlocked(job.unlocked === true);
+          if (measurementChoice() === "yes")
+            void fetch("/api/attribution", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ job: id }),
+              keepalive: true,
+            }).catch(() => undefined);
         } else if (job.status === "failed") setError(job.error || t.error);
         else timer = setTimeout(poll, 1800);
       } catch {
@@ -59,7 +67,7 @@ export function JobPreview({
       clearTimeout(timer);
       controller.abort();
     };
-  }, [url, t.error]);
+  }, [id, url, t.error]);
   async function save() {
     setBusy(true);
     try {

@@ -1,3 +1,4 @@
+import { track } from "./attribution";
 import type Stripe from "stripe";
 import { and, eq, sql, desc } from "drizzle-orm";
 import { z } from "zod";
@@ -16,7 +17,7 @@ function idOf(v: string | { id: string } | null | undefined) {
   return typeof v === "string" ? v : v?.id;
 }
 
-async function fulfill(tx: Tx, s: Stripe.Checkout.Session) {
+async function fulfill(tx: Tx, s: Stripe.Checkout.Session, paidAt: Date) {
   if (s.metadata?.product !== "ledgerdrop" || s.payment_status !== "paid")
     return;
   const [order] = await tx
@@ -33,6 +34,8 @@ async function fulfill(tx: Tx, s: Stripe.Checkout.Session) {
     !customer ||
     s.currency !== "eur" ||
     s.amount_subtotal !== plan.cents ||
+    s.amount_total === null ||
+    !Number.isSafeInteger(s.amount_total) ||
     s.mode !== (plan.monthly ? "subscription" : "payment") ||
     s.metadata.guest_session_id !== order.guestId ||
     s.metadata.plan_code !== code ||
@@ -107,22 +110,30 @@ async function fulfill(tx: Tx, s: Stripe.Checkout.Session) {
       )
       .orderBy(desc(stripeEvents.periodEnd))
       .limit(1);
-    await tx
-      .insert(subscriptions)
-      .values({
-        currentPeriodEnd: first?.periodEnd ?? null,
-        userId: account.id,
-        stripeSubscriptionId: sub,
-        stripePriceId: order.price,
-        customerId: customer,
-        planCode: code,
-        status: deleted ? "canceled" : "active",
-      });
+    await tx.insert(subscriptions).values({
+      currentPeriodEnd: first?.periodEnd ?? null,
+      userId: account.id,
+      stripeSubscriptionId: sub,
+      stripePriceId: order.price,
+      customerId: customer,
+      planCode: code,
+      status: deleted ? "canceled" : "active",
+    });
   }
   await tx
     .update(checkouts)
-    .set({ paidAt: new Date(), userId: account.id, customerId: customer })
+    .set({
+      paidAt,
+      userId: account.id,
+      customerId: customer,
+      subscriptionId: idOf(s.subscription) ?? null,
+    })
     .where(eq(checkouts.id, s.id));
+  await track(tx, "payment_succeeded", s.id, null, "checkout_started:" + s.id, {
+    createdAt: paidAt,
+    revenueCents: s.amount_total,
+    taxCents: s.total_details?.amount_tax ?? null,
+  });
 }
 
 async function refill(tx: Tx, invoice: Stripe.Invoice, eventId: string) {
@@ -195,6 +206,26 @@ async function refill(tx: Tx, invoice: Stripe.Invoice, eventId: string) {
       "invoice:" + invoice.id,
       invoice.id,
     );
+    const [order] = await tx
+      .select()
+      .from(checkouts)
+      .where(eq(checkouts.subscriptionId, sub));
+    await track(
+      tx,
+      "payment_succeeded",
+      invoice.id,
+      null,
+      order ? "checkout_started:" + order.id : undefined,
+      {
+        createdAt: new Date(
+          (invoice.status_transitions.paid_at ?? invoice.created) * 1000,
+        ),
+        revenueCents: invoice.amount_paid,
+        taxCents:
+          invoice.total_taxes?.reduce((sum, tax) => sum + tax.amount, 0) ??
+          null,
+      },
+    );
   }
 }
 
@@ -214,7 +245,7 @@ export async function processEvent(event: Stripe.Event) {
     switch (event.type) {
       case "checkout.session.completed":
       case "checkout.session.async_payment_succeeded":
-        await fulfill(tx, event.data.object);
+        await fulfill(tx, event.data.object, new Date(event.created * 1000));
         break;
       case "invoice.paid":
         await refill(tx, event.data.object, event.id);

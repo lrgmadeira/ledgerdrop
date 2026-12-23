@@ -14,7 +14,11 @@ export function LocalePicker({
         aria-label={label}
         value={locale}
         onChange={(event) => {
-          window.location.href = `/${event.target.value}`;
+          window.location.href =
+            window.location.pathname.replace(
+              /^\/[a-z]{2}/,
+              "/" + event.target.value,
+            ) + window.location.search;
         }}
       >
         {locales.map((code) => (

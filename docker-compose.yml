@@ -5,6 +5,8 @@ services:
     command: ["sh", "-c", "node_modules/.bin/tsx src/db/migrate.ts && exec node server.js"]
     build:
       context: ./web
+      args:
+        NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-https://localhost}
     environment: &web-env
       NODE_ENV: production
       DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL in .env}
@@ -14,7 +16,7 @@ services:
       APP_URL: ${APP_URL:-http://localhost:3000}
       NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-http://localhost:3000}
       UPLOAD_MAX_BYTES: ${UPLOAD_MAX_BYTES:-20971520}
-      DOCUMENT_RETENTION_DAYS: ${DOCUMENT_RETENTION_DAYS:-7}
+      LLM_PRICING_NANO_USD: ${LLM_PRICING_NANO_USD:-}
       STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
       STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
       STRIPE_PRICE_PACK_50: ${STRIPE_PRICE_PACK_50:-}

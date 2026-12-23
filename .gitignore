@@ -15,3 +15,5 @@ job-data/
 *.xlsx
 *.csv
 *.tsbuildinfo
+*.usage
+*.costs.json

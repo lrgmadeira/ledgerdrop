@@ -1,6 +1,12 @@
 import { eq, and, gt, lt, isNull } from "drizzle-orm";
 import { db } from "@/db";
-import { magicLinks, users, guestSessions, conversionJobs } from "@/db/schema";
+import {
+  adAttributionEvents,
+  magicLinks,
+  users,
+  guestSessions,
+  conversionJobs,
+} from "@/db/schema";
 import { digest, randomToken } from "./session";
 import { createTransport } from "nodemailer";
 import type { Locale } from "./locales";
@@ -43,12 +49,14 @@ export async function consumeLink(token: string, previous?: string) {
       .update(users)
       .set({ emailVerifiedAt: new Date() })
       .where(eq(users.id, link.userId));
+    let attributionId: string | null = null;
     if (previous) {
       const [old] = await tx
         .update(guestSessions)
         .set({ expiresAt: new Date() })
         .where(eq(guestSessions.id, previous))
         .returning();
+      attributionId = old?.attributionId ?? null;
       if (old && !old.userId && link.guestId === previous)
         await tx
           .update(conversionJobs)
@@ -60,11 +68,20 @@ export async function consumeLink(token: string, previous?: string) {
             ),
           );
     }
-    await tx.insert(guestSessions).values({
-      tokenHash: digest(value),
-      userId: link.userId,
-      expiresAt: expires,
-    });
+    const [session] = await tx
+      .insert(guestSessions)
+      .values({
+        tokenHash: digest(value),
+        attributionId,
+        userId: link.userId,
+        expiresAt: expires,
+      })
+      .returning({ id: guestSessions.id });
+    if (previous && session)
+      await tx
+        .update(adAttributionEvents)
+        .set({ guestSessionId: session.id })
+        .where(eq(adAttributionEvents.guestSessionId, previous));
     return { value, expires };
   });
 }

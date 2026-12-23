@@ -1,4 +1,6 @@
 "use client";
+import { waitForAttribution } from "./attribution";
+import { copy } from "@/lib/bank-copy";
 import { JobPreview } from "./preview";
 import type { Locale } from "@/lib/locales";
 import { z } from "zod";
@@ -28,6 +30,7 @@ export function UploadForm({
     const body = new FormData();
     for (const file of Array.from(files)) body.append("files", file);
     try {
+      await waitForAttribution();
       const response = await fetch("/api/conversions", {
         method: "POST",
         body,
@@ -64,7 +67,7 @@ export function UploadForm({
               ? Array.from(files)
                   .map((file) => file.name)
                   .join(", ")
-              : labels.upload}
+              : copy[locale].file}
           </strong>
           <span>{labels.noUpload}</span>
           <input
@@ -75,16 +78,12 @@ export function UploadForm({
             onChange={(event) => setFiles(event.target.files)}
           />
         </label>
-        <p className="my-2 text-xs">
-          {locale === "pt"
-            ? "Pré-visualização gratuita. O texto e, quando necessário, imagens das páginas são enviados à OpenAI."
-            : "Free preview. Text and, when needed, page images are sent to OpenAI."}
-        </p>
+        <p className="my-2 text-xs">{copy[locale].notice}</p>
         <button
           className="button upload-button"
           disabled={busy || !files?.length}
         >
-          {busy ? "Uploading…" : labels.upload}
+          {busy ? copy[locale].pending : labels.upload}
           <span>↗</span>
         </button>
         <div className="upload-result" aria-live="polite">

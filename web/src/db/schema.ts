@@ -53,6 +53,7 @@ export const guestSessions = pgTable(
   "guest_sessions",
   {
     id: uuid("id").defaultRandom().primaryKey(),
+    attributionId: uuid("attribution_id"),
     tokenHash: varchar("token_hash", { length: 128 }).notNull().unique(),
     userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }),
     expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
@@ -177,6 +178,9 @@ export const bankLandingPages = pgTable(
   "bank_landing_pages",
   {
     id: uuid("id").defaultRandom().primaryKey(),
+    country: varchar("country", { length: 2 }),
+    currency: varchar("currency", { length: 3 }),
+    preset: text("preset"),
     bankSlug: varchar("bank_slug", { length: 100 }).notNull(),
     locale: varchar("locale", { length: 5 }).notNull(),
     title: varchar("title", { length: 180 }).notNull(),
@@ -207,6 +211,20 @@ export const adAttributionEvents = pgTable(
       () => guestSessions.id,
       { onDelete: "set null" },
     ),
+    eventKey: text("event_key").unique(),
+    kind: text("kind"),
+    country: varchar("country", { length: 2 }),
+    locale: text("locale"),
+    landingBankSlug: text("landing_bank_slug"),
+    term: text("term"),
+    gclid: text("gclid"),
+    revenueCents: integer("revenue_cents"),
+    taxCents: integer("tax_cents"),
+    llmUsdNano: bigint("llm_usd_nano", { mode: "number" }),
+    model: text("model"),
+    inputTokens: integer("input_tokens"),
+    cachedTokens: integer("cached_tokens"),
+    outputTokens: integer("output_tokens"),
     source: varchar("source", { length: 80 }),
     campaign: varchar("campaign", { length: 160 }),
     medium: varchar("medium", { length: 80 }),
@@ -215,7 +233,15 @@ export const adAttributionEvents = pgTable(
       .notNull()
       .defaultNow(),
   },
-  (table) => [index("ad_attribution_created_idx").on(table.createdAt)],
+  (table) => [
+    index("ad_attribution_created_idx").on(table.createdAt),
+    index("attribution_session_idx").on(table.guestSessionId, table.createdAt),
+    index("attribution_report_idx").on(
+      table.country,
+      table.landingBankSlug,
+      table.campaign,
+    ),
+  ],
 );
 export const usageMetrics = pgTable(
   "usage_metrics",
@@ -261,6 +287,7 @@ export const checkouts = pgTable(
     jobId: uuid("job_id"),
     plan: text("plan").notNull(),
     price: text("price").notNull(),
+    subscriptionId: text("subscription_id").unique(),
     customerId: text("customer_id"),
     paidAt: timestamp("paid_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true })

@@ -57,6 +57,56 @@ test("Stripe billing and passwordless authentication", async (t) => {
     "insert into checkouts(id,guest_id,job_id,plan,price) values('cs_1',$1,$2,'PACK_50','price_pack'),('cs_2',$1,null,'ACCOUNTANT_MONTHLY',$3)",
     [guest, job, price],
   );
+  const { capture, track, recordUsage, revoke } = await import(
+    "../src/lib/attribution"
+  );
+  const { report, offline } = await import("../src/lib/report");
+  const bounds: [Date, Date] = [new Date(0), new Date("2100-01-01")];
+  await t.test(
+    "catalog sync is idempotent and all localized rows are published",
+    async () => {
+      const { syncBanks } = await import("../src/db/sync-banks");
+      const { banks } = await import("../src/lib/banks");
+      await syncBanks();
+      await syncBanks();
+      assert.equal(
+        (
+          await pool.query(
+            "select count(*)::int as n from bank_landing_pages where published",
+          )
+        ).rows[0].n,
+        banks.length * 8,
+      );
+    },
+  );
+  await db.transaction(async (tx) => {
+    await capture(tx, guest, {
+      locale: "pt",
+      utm_source: "google",
+      utm_medium: "cpc",
+      utm_campaign: "ld-pt-pt",
+      utm_term: "extrato pdf",
+      landing_bank_slug: "cgd",
+      gclid: "click123",
+    });
+    await capture(tx, guest, { locale: "en" });
+    await track(tx, "pdf_uploaded", job, guest);
+    for (let i = 0; i < 2; i++)
+      await recordUsage(tx, job, {
+        model: "gpt-4o-mini",
+        id: "resp",
+        input: 100000,
+        cached: 20000,
+        output: 10000,
+      });
+    await track(tx, "preview_shown", job, null, "pdf_uploaded:" + job);
+    await track(tx, "checkout_started", "cs_1", guest, "pdf_uploaded:" + job);
+    await capture(tx, guest, {
+      locale: "de",
+      utm_source: "other",
+      landing_bank_slug: "sparkasse",
+    });
+  });
   const payment = {
     id: "cs_1",
     mode: "payment",
@@ -64,6 +114,8 @@ test("Stripe billing and passwordless authentication", async (t) => {
     customer: "cus_1",
     customer_details: { email },
     amount_subtotal: 900,
+    amount_total: 1107,
+    total_details: { amount_tax: 207 },
     currency: "eur",
     metadata: {
       product: "ledgerdrop",
@@ -80,6 +132,7 @@ test("Stripe billing and passwordless authentication", async (t) => {
   ) {
     const payload = JSON.stringify({
       id,
+      created: Math.floor(Date.now() / 1000),
       object: "event",
       type,
       data: { object },
@@ -142,6 +195,50 @@ test("Stripe billing and passwordless authentication", async (t) => {
     },
   );
   await t.test(
+    "signed payment preserves original UTM, actual tax, click & deduplicated model usage",
+    async () => {
+      const events = await pool.query(
+        "select * from ad_attribution_events where gclid='click123' and country='PT' and source='google' and medium='cpc' and term='extrato pdf'",
+      );
+      assert.deepEqual(events.rows.map((r) => r.kind).sort(), [
+        "checkout_started",
+        "llm_usage",
+        "page_view",
+        "payment_succeeded",
+        "pdf_uploaded",
+        "preview_shown",
+      ]);
+      const rows = await report(
+        pool,
+        bounds,
+        [
+          {
+            country: "PT",
+            bank: "cgd",
+            campaign: "ld-pt-pt",
+            adSpendCents: 100,
+            stripeFeesCents: 40,
+            refundCents: 0,
+            otherCents: 0,
+          },
+        ],
+        "0.90",
+      );
+      const bank = rows.find((g) => g.bank === "cgd");
+      assert.equal(bank?.gross_eur, "11.07");
+      assert.equal(bank?.tax_eur, "2.07");
+      assert.equal(bank?.llm_usd, "0.019500000");
+      assert.equal(bank?.net_eur, "7.58");
+      const data = await offline(pool, bounds, "Purchase");
+      assert.match(data, /click123/);
+      assert.ok(data.includes('"11.07","EUR"'));
+      assert.equal(data.split("click123").length, 2);
+      assert.doesNotMatch(data, /cs_1|example.test/);
+      await db.transaction((tx) => revoke(tx, guest));
+      assert.doesNotMatch(await offline(pool, bounds, "Purchase"), /click123/);
+    },
+  );
+  await t.test(
     "a failed paid export restores the exact debit once",
     async () => {
       await failJob(job, "Missing export", true);
@@ -162,6 +259,8 @@ test("Stripe billing and passwordless authentication", async (t) => {
         status: "paid",
         billing_reason: "subscription_create",
         amount_paid: 7900,
+        status_transitions: { paid_at: Math.floor(Date.now() / 1000) },
+        total_taxes: [],
         currency: "eur",
         customer: "cus_1",
         parent: {

@@ -3,3 +3,7 @@ node_modules
 .env*
 *.tsbuildinfo
 .git
+*.csv
+ads
+*.usage
+*.costs.json

@@ -18,6 +18,7 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm lint
       - run: pnpm test
+      - run: pnpm ads:export --top 100 --out "$RUNNER_TEMP/ads"
       - run: pnpm build
   extractor:
     runs-on: ubuntu-latest

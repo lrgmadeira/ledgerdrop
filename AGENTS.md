@@ -19,13 +19,15 @@
 - Statement PDFs, invoices, extracted text and exports are highly sensitive personal and financial data. Never log document contents, access tokens, full bank account numbers, or unredacted personal data.
 - Enforce upload size/type limits, inspect PDF signatures, use generated opaque filenames, store files outside the web root, and prevent path traversal. Run containers as non-root with read-only root filesystems where practical. Do not mount the Docker socket.
 - Use TLS externally, secure HTTP-only SameSite cookies, CSRF protection for state-changing browser routes, strict origin checks, rate limits, and least-privilege service credentials. Never expose DB/Redis/extractor ports publicly.
-- Require authorization on every job, download, wallet and subscription lookup. Use short-lived signed download links or authenticated streaming. Delete source and result files according to `DOCUMENT_RETENTION_DAYS`; erase associated temporary files on failure and completion.
+- Require authorization on every job, download, wallet and subscription lookup. Use short-lived signed download links or authenticated streaming. Delete source and result files after the 30-minute job lifetime; erase associated temporary files on failure and completion.
 - Keep secrets in deployment environment/secret storage. `.env.example` contains names and safe local defaults only. Never commit `.env`, uploads, exports, or production data.
 - Validate Stripe webhook signatures and process events idempotently before crediting a wallet. Do not grant credits based only on browser redirects.
 
+- Campaign tracking requires opt-in. Keep identifiers out of statement files, application logs and report summaries. Never commit offline conversion CSVs or expense data.
+
 ## Verification commands
 
-From `web/`: `pnpm typecheck`, `pnpm lint`, `pnpm build`, `pnpm db:generate`.
+From `web/`: `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm ads:export`, `pnpm build`, `pnpm db:generate`.
 
 From `extractor/`: `python -m mypy app tests`, `python -m ruff check app tests`, `python -m pytest`.
 

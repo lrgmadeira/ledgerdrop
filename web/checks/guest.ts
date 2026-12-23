@@ -7,6 +7,23 @@ import { storage } from "../src/lib/preview";
 assert.equal(process.env.LEDGERDROP_CI, "1");
 const url = "http://127.0.0.1:3000/api/conversions";
 const origin = "https://localhost";
+const site = new URL(url).origin;
+const landing = await fetch(site + "/pt/convert/sparkasse");
+assert.equal(landing.status, 200);
+const html = await landing.text();
+for (const marker of [
+  "FAQPage",
+  "SoftwareApplication",
+  "DATEV",
+  "/de/convert/sparkasse",
+  "/pt/banks",
+])
+  assert.ok(html.includes(marker), marker);
+assert.equal((await fetch(site + "/en/convert/no-such-bank")).status, 404);
+const map = await (await fetch(site + "/sitemap.xml")).text();
+assert.match(map, /hreflang="pt"/);
+assert.match(map, /\/pl\/convert\/wise/);
+assert.match(await (await fetch(site + "/robots.txt")).text(), /sitemap.xml/);
 const body = new FormData();
 body.append(
   "files",

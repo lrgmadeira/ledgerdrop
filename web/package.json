@@ -5,7 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "next dev",
-    "test": "tsx --test checks/billing.test.ts",
+    "test": "tsx --test checks/billing.test.ts checks/seo.test.ts",
+    "ads:export": "tsx scripts/export-google-ads.ts",
+    "ads:report": "tsx scripts/attribution-report.ts",
     "build": "next build",
     "start": "node server.js",
     "typecheck": "next typegen && tsc --noEmit",
