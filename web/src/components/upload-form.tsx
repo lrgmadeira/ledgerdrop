@@ -6,9 +6,11 @@ import { useState } from "react";
 
 export function UploadForm({
   labels,
+  defaultFormat = "xlsx",
   locale,
 }: {
   locale: Locale;
+  defaultFormat?: string;
   labels: { upload: string; noUpload: string; queued: string; error: string };
 }): React.ReactElement {
   const [jobs, setJobs] = useState<string[]>([]);
@@ -48,7 +50,14 @@ export function UploadForm({
   return (
     <>
       <form className="upload-form" onSubmit={submit}>
-        <label className="drop-zone">
+        <label
+          className="drop-zone"
+          onDragOver={(e) => e.preventDefault()}
+          onDrop={(e) => {
+            e.preventDefault();
+            if (e.dataTransfer.files.length) setFiles(e.dataTransfer.files);
+          }}
+        >
           <span className="upload-arrow">↑</span>
           <strong>
             {files?.length
@@ -63,7 +72,6 @@ export function UploadForm({
             name="files"
             accept="application/pdf,.pdf"
             multiple
-            required
             onChange={(event) => setFiles(event.target.files)}
           />
         </label>
@@ -84,7 +92,12 @@ export function UploadForm({
         </div>
       </form>
       {jobs.map((id) => (
-        <JobPreview key={id} id={id} locale={locale} />
+        <JobPreview
+          defaultFormat={defaultFormat}
+          key={id}
+          id={id}
+          locale={locale}
+        />
       ))}
     </>
   );

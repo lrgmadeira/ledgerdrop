@@ -1,3 +1,4 @@
+import { unzipSync } from "fflate";
 import assert from "node:assert/strict";
 import { writeFile } from "node:fs/promises";
 import { pool } from "../src/db";
@@ -54,7 +55,7 @@ assert.equal((await fetch(download)).status, 404);
 assert.equal((await fetch(download, { headers })).status, 402);
 assert.equal((await unlock()).status, 402);
 await pool.query(
-  "update credit_wallets set balance=2 where guest_session_id=(select guest_session_id from conversion_jobs where id=$1)",
+  "update credit_wallets set balance=3 where guest_session_id=(select guest_session_id from conversion_jobs where id=$1)",
   [id],
 );
 assert.deepEqual(
@@ -71,4 +72,50 @@ assert.equal(
   ).rows[0].balance,
   "1",
 );
+
+// Exercise the paid tier over HTTP against the isolated CI database.
+const uid = (
+  await pool.query(
+    "insert into users(email) values('accountant@example.test') returning id",
+  )
+).rows[0].id;
+const billingUrl = "http://127.0.0.1:3000/api/billing";
+const keyRequest = () =>
+  fetch(billingUrl, {
+    method: "POST",
+    headers,
+    body: new URLSearchParams({ locale: "en", action: "key" }),
+  });
+assert.equal((await keyRequest()).status, 403);
+await pool.query(
+  "update guest_sessions set user_id=$1 where id=(select guest_session_id from conversion_jobs where id=$2)",
+  [uid, id],
+);
+assert.equal((await keyRequest()).status, 403);
+await pool.query(
+  "insert into subscriptions(user_id,stripe_subscription_id,stripe_price_id,status,plan_code,current_period_end) values ($1,'sub_ci','price_ci','active','ACCOUNTANT_MONTHLY',now()+interval '1 month')",
+  [uid],
+);
+await pool.query("update conversion_jobs set user_id=$1 where id=$2", [
+  uid,
+  id,
+]);
+const apiKey = await keyRequest();
+assert.equal(apiKey.status, 200);
+const auth = { authorization: "Bearer " + (await apiKey.json()).key };
+const batch = () =>
+  fetch(url + "/batch", {
+    method: "POST",
+    headers: auth,
+    body: new URLSearchParams({ job: id, format: "xlsx" }),
+  });
+const archive = await batch();
+assert.equal(archive.status, 200);
+const files = unzipSync(new Uint8Array(await archive.arrayBuffer()));
+assert.equal(new TextDecoder().decode(files[id + ".xlsx"]), "synthetic");
+await pool.query(
+  "update subscriptions set status='canceled' where user_id=$1",
+  [uid],
+);
+assert.equal((await batch()).status, 403);
 await pool.end();

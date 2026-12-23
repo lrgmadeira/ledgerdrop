@@ -1,4 +1,6 @@
 "use client";
+import Link from "next/link";
+import { PlanPicker } from "./plans";
 import { useEffect, useState } from "react";
 import { formats, previewSchema, type Preview } from "@/lib/preview";
 import { messages } from "@/lib/messages";
@@ -13,13 +15,23 @@ const names = {
   xero: "Xero CSV",
   quickbooks: "QuickBooks CSV",
 };
-export function JobPreview({ id, locale }: { id: string; locale: Locale }) {
+export function JobPreview({
+  id,
+  locale,
+  defaultFormat = "xlsx",
+}: {
+  id: string;
+  locale: Locale;
+  defaultFormat?: string;
+}) {
   const [data, setData] = useState<Preview>();
   const [error, setError] = useState("");
   const [pay, setPay] = useState(false);
   const [unlocked, setUnlocked] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [format, setFormat] = useState<(typeof formats)[number]>("xlsx");
+  const [format, setFormat] = useState<(typeof formats)[number]>(
+    formats.find((f) => f === defaultFormat) ?? "xlsx",
+  );
   const t = messages(locale);
   const url = "/api/conversions/" + id;
   useEffect(() => {
@@ -33,8 +45,10 @@ export function JobPreview({ id, locale }: { id: string; locale: Locale }) {
         });
         if (!res.ok) throw Error();
         const job = await res.json();
-        if (job.result) setData(previewSchema.parse(job.result));
-        else if (job.status === "failed") setError(job.error || t.error);
+        if (job.result) {
+          setData(previewSchema.parse(job.result));
+          setUnlocked(job.unlocked === true);
+        } else if (job.status === "failed") setError(job.error || t.error);
         else timer = setTimeout(poll, 1800);
       } catch {
         if (!controller.signal.aborted) setError(t.error);
@@ -158,16 +172,20 @@ export function JobPreview({ id, locale }: { id: string; locale: Locale }) {
                 ? "Descarregar"
                 : "Download"
               : pt
-                ? "Descarregar · 1 crédito por documento"
-                : "Download · 1 credit per document"}
+                ? "Desbloquear Excel/CSV · " + data.page_count + " créditos"
+                : "Unlock Full Excel/CSV · " + data.page_count + " credits"}
           </button>
         </>
       )}
-      {pay && (
-        <form action="/api/checkout" method="post">
-          <input type="hidden" name="locale" value={locale} />
-          <button className="button upload-button">{t.buyPack}</button>
-        </form>
+      {pay && !unlocked && (
+        <div>
+          <PlanPicker locale={locale} jobId={id} pages={data.page_count} />
+          <Link className="underline" href={`/${locale}/dashboard`}>
+            {pt
+              ? "Já tem créditos? Inicie sessão"
+              : "Already have credits? Sign in"}
+          </Link>
+        </div>
       )}
     </section>
   );

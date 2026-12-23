@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { mkdir, writeFile, unlink } from "node:fs/promises";
 import path from "node:path";
-import { ensureGuest } from "@/lib/session";
+import { ensureGuest, apiUser } from "@/lib/session";
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
 import { conversionJobs } from "@/db/schema";
@@ -16,8 +16,11 @@ function safeFilename(filename: string): string {
     "statement.pdf"
   );
 }
-export async function POST(request: NextRequest): Promise<NextResponse> {
-  if (request.headers.get("origin") !== process.env.APP_URL)
+export async function POST(request: NextRequest): Promise<Response> {
+  const auth = request.headers.get("authorization");
+  const userId = auth ? await apiUser(auth) : null;
+  if (auth && !userId) return new Response(null, { status: 401 });
+  if (!userId && request.headers.get("origin") !== process.env.APP_URL)
     return new NextResponse(null, { status: 403 });
   const address =
     request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
@@ -58,7 +61,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         { status: 415 },
       );
   }
-  const session = await ensureGuest();
+  const session = userId ? { id: null, userId } : await ensureGuest();
   const expiry = new Date(Date.now() + env.DOCUMENT_RETENTION_DAYS * 86400000);
   await mkdir(storageDir, { recursive: true, mode: 0o700 });
   const created: Array<{ id: string; storageKey: string; file: File }> = [];
@@ -74,17 +77,16 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     }
     await db.transaction(async (tx) => {
       for (const item of created)
-        await tx
-          .insert(conversionJobs)
-          .values({
-            id: item.id,
-            guestSessionId: session.id,
-            sourceName: safeFilename(item.file.name),
-            sourceMime: "application/pdf",
-            sourceBytes: item.file.size,
-            storageKey: item.storageKey,
-            expiresAt: expiry,
-          });
+        await tx.insert(conversionJobs).values({
+          id: item.id,
+          guestSessionId: session.id,
+          userId: session.userId,
+          sourceName: safeFilename(item.file.name),
+          sourceMime: "application/pdf",
+          sourceBytes: item.file.size,
+          storageKey: item.storageKey,
+          expiresAt: expiry,
+        });
     });
 
     await conversionQueue

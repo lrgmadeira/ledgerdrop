@@ -1,3 +1,4 @@
+import { failJob } from "@/lib/wallet";
 import { Worker } from "bullmq";
 import { and, eq, gt, inArray, lt } from "drizzle-orm";
 import { readdir, stat, unlink } from "node:fs/promises";
@@ -37,14 +38,7 @@ const worker = new Worker<{ jobId: string }>(
         const reason = z
           .object({ detail: z.string().max(80) })
           .safeParse(await response.json());
-        await db
-          .update(jobs)
-          .set({
-            status: "failed",
-            completedAt: new Date(),
-            errorCode: reason.success ? reason.data.detail : "Invalid PDF",
-          })
-          .where(pending);
+        await failJob(id, reason.success ? reason.data.detail : "Invalid PDF");
         await unlink(storage + "/" + id + ".pdf").catch(() => undefined);
         return;
       }
@@ -65,14 +59,7 @@ const worker = new Worker<{ jobId: string }>(
       await unlink(storage + "/" + id + ".pdf").catch(() => undefined);
     } catch {
       if (job.attemptsMade + 1 >= (job.opts.attempts ?? 1)) {
-        await db
-          .update(jobs)
-          .set({
-            status: "failed",
-            errorCode: "Extraction failed",
-            completedAt: new Date(),
-          })
-          .where(pending);
+        await failJob(id, "Extraction failed");
       }
       throw new Error("Conversion failed");
     }
@@ -92,15 +79,7 @@ async function maintain() {
     const queued = await conversionQueue.getJob(id);
     if (!queued)
       await conversionQueue.add("convert", { jobId: id }, { jobId: id });
-    else if (await queued.isFailed())
-      await db
-        .update(jobs)
-        .set({
-          status: "failed",
-          errorCode: "Extraction failed",
-          completedAt: now,
-        })
-        .where(and(eq(jobs.id, id), active));
+    else if (await queued.isFailed()) await failJob(id, "Extraction failed");
   }
   const expired = await db
     .select({ id: jobs.id })

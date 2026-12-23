@@ -1,0 +1,12 @@
+ALTER TABLE users ADD COLUMN default_format text NOT NULL DEFAULT 'xlsx', ADD COLUMN api_key_hash text UNIQUE;
+ALTER TABLE guest_sessions ADD COLUMN user_id uuid REFERENCES users(id) ON DELETE CASCADE;
+ALTER TABLE conversion_jobs ADD COLUMN unlocked_at timestamptz;
+UPDATE conversion_jobs j SET unlocked_at=l.created_at FROM credit_ledger l WHERE l.idempotency_key='unlock:'||j.id::text;
+ALTER TABLE subscriptions ADD COLUMN customer_id text, ADD COLUMN plan_code text;
+CREATE TABLE stripe_events(id text PRIMARY KEY, type text NOT NULL, object_id text NOT NULL,subscription_id text,customer_id text,price text,period_end timestamptz, processed_at timestamptz NOT NULL DEFAULT now());
+CREATE TABLE checkouts(id text PRIMARY KEY,guest_id uuid NOT NULL REFERENCES guest_sessions(id),user_id uuid REFERENCES users(id),job_id uuid,plan text NOT NULL,price text NOT NULL, customer_id text,paid_at timestamptz, created_at timestamptz NOT NULL DEFAULT now());
+CREATE INDEX checkout_user_idx ON checkouts(user_id,customer_id);
+CREATE TABLE magic_links(guest_id uuid,token_hash text PRIMARY KEY,user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE, expires_at timestamptz NOT NULL);
+CREATE INDEX magic_expiry_idx ON magic_links(expires_at);
+CREATE INDEX stripe_object_idx ON stripe_events(object_id,type);
+CREATE INDEX stripe_invoice_idx ON stripe_events(subscription_id) WHERE subscription_id IS NOT NULL;

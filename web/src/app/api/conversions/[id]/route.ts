@@ -9,6 +9,7 @@ export async function GET(
   return Response.json(
     {
       status: job.status,
+      unlocked: Boolean(job.unlockedAt),
       error: job.errorCode,
       result: job.reconciliation
         ? previewSchema.parse(job.reconciliation)
