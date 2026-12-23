@@ -32,11 +32,11 @@ export type Bank = {
 const groups: Record<Country, Record<string, string>> = {
   PT: {
     "millennium-bcp": "Millennium BCP",
-    cgd: "Caixa Geral de Depósitos",
+    "caixa-geral-de-depositos": "Caixa Geral de Depósitos",
     "novo-banco": "Novo Banco",
     activobank: "ActivoBank",
     bpi: "BPI",
-    "santander-portugal": "Santander Portugal",
+    "santander-pt": "Santander Portugal",
     "credito-agricola": "Crédito Agrícola",
     montepio: "Banco Montepio",
     bankinter: "Bankinter Portugal",

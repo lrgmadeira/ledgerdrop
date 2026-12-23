@@ -1,5 +1,6 @@
 "use client";
 import { waitForAttribution } from "./attribution";
+import { guidance } from "@/lib/guidance";
 import { copy } from "@/lib/bank-copy";
 import { JobPreview } from "./preview";
 import type { Locale } from "@/lib/locales";
@@ -35,6 +36,10 @@ export function UploadForm({
         method: "POST",
         body,
       });
+      if (response.status === 429) {
+        setMessage(guidance[locale].limit);
+        return;
+      }
       if (!response.ok) throw Error();
       setJobs(
         z
@@ -78,7 +83,9 @@ export function UploadForm({
             onChange={(event) => setFiles(event.target.files)}
           />
         </label>
-        <p className="my-2 text-xs">{copy[locale].notice}</p>
+        <p className="my-2 text-xs">
+          {guidance[locale].free} {copy[locale].notice}
+        </p>
         <button
           className="button upload-button"
           disabled={busy || !files?.length}

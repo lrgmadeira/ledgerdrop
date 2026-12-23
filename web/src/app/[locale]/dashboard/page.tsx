@@ -1,3 +1,4 @@
+import { Help } from "@/components/help";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { and, desc, eq, isNotNull } from "drizzle-orm";
@@ -89,7 +90,6 @@ export default async function Dashboard({
     ? await db
         .select({
           id: conversionJobs.id,
-          sourceName: conversionJobs.sourceName,
           status: conversionJobs.status,
           unlocked: conversionJobs.unlockedAt,
         })
@@ -102,7 +102,6 @@ export default async function Dashboard({
     const [extra] = await db
       .select({
         id: conversionJobs.id,
-        sourceName: conversionJobs.sourceName,
         status: conversionJobs.status,
         unlocked: conversionJobs.unlockedAt,
       })
@@ -131,6 +130,13 @@ export default async function Dashboard({
       </header>
       <section className="shell dashboard">
         <h1>{t.dashboardTitle}</h1>
+        <Help
+          locale={locale}
+          status={{
+            credits: wallet?.balance ?? 0,
+            jobs: jobs.map((j) => j.id.slice(0, 8) + " · " + j.status),
+          }}
+        />
         {typeof query.checkout === "string" && (
           <PaymentStatus checkout={query.checkout} locale={locale} />
         )}
@@ -271,7 +277,7 @@ export default async function Dashboard({
         )}
         {jobs.map((j) => (
           <article key={j.id} className="job-row" id={"job-" + j.id}>
-            <strong>{j.sourceName}</strong>
+            <strong>PDF · {j.id.slice(0, 8)}</strong>
             <JobPreview id={j.id} locale={locale} defaultFormat={format} />
           </article>
         ))}

@@ -3,9 +3,9 @@
 ## Architecture
 
 - `web/` is the Next.js App Router application. It owns localized pages, authentication boundaries, billing, upload intake and the PostgreSQL data model. Locale is explicit in the URL (`/en`, `/pt`, `/es`, `/fr`, `/de`, `/it`, `/nl`, `/pl`). Middleware negotiates a locale only when a URL has none. Currency and decimal display must use `Intl`; persisted amounts use integer minor units or PostgreSQL `numeric`.
-- `web/src/worker/` is a BullMQ worker in the web image. Redis carries job identifiers only. Files stay in the private shared `job-data` volume and are addressed by opaque IDs.
+- `web/src/worker/` is a BullMQ worker in the web image. Redis carries job identifiers only. Files stay in the private `volatile-jobs` tmpfs volume and are addressed by opaque IDs.
 - `extractor/` is an isolated FastAPI service. It parses native PDF text with `pdfplumber`, renders pages with `pypdfium2`, normalizes data with Pydantic, reconciles with `Decimal`, and generates accounting workbooks with openpyxl and csv. It must not own customer authentication or billing.
-- PostgreSQL is the source of truth. Drizzle schema changes are versioned migrations. Credit changes are append-only ledger entries in the same transaction as wallet changes. Queue consumers are idempotent by conversion job ID.
+- PostgreSQL is the source of truth. Drizzle schema changes are versioned migrations. Credit changes are append-only ledger entries in the same transaction as wallet changes. Queue consumers use distinct preview and paid job IDs. Never persist original names, preview rows, transaction details or document text in PostgreSQL, Redis, exceptions or logs. Store only counts and stage flags for reconciliation. Keep previews on page one until a locked wallet transaction reserves the full page count.
 - Caddy is the only public service in production. It terminates HTTPS and applies response security headers. Internal services are not published to the host.
 
 ## Type and data rules
@@ -24,6 +24,8 @@
 - Validate Stripe webhook signatures and process events idempotently before crediting a wallet. Do not grant credits based only on browser redirects.
 
 - Campaign tracking requires opt-in. Keep identifiers out of statement files, application logs and report summaries. Never commit offline conversion CSVs or expense data.
+
+- Keep pilot filtering consistent across directories, metadata, sitemaps and Ads. Keep financial calculations in integer units and flag missing model or spend inputs.
 
 ## Verification commands
 

@@ -1,3 +1,4 @@
+import { guidance } from "./guidance";
 import type { Locale } from "./locales";
 import { presetLabel, type Bank } from "./banks";
 
@@ -25,7 +26,7 @@ export const copy: Record<Locale, Text> = {
     intro:
       "Drop in a {b} statement. Preview five rows, check the {c} balances and export to {p} or Excel.",
     trust: [
-      "100% arithmetic balance check",
+      guidance.en.review,
       "Automatic file deletion after 30 minutes",
       "No subscription required",
     ],
@@ -33,7 +34,7 @@ export const copy: Record<Locale, Text> = {
       "Which {b} file should I upload?",
       "Choose one unlocked PDF per statement in booking order. Scanned pages are supported. No bank login is needed.",
       "How are balances verified?",
-      "We compare the opening balance plus signed transactions with the closing balance and check printed running balances. Differences over 0.01 are flagged.",
+      guidance.en.review,
       "Can I try {p} before paying?",
       "Preview five rows for free. Unlock all formats for one credit per PDF page. {c} is the usual currency for this market, not a conversion rate.",
     ],
@@ -54,7 +55,7 @@ export const copy: Record<Locale, Text> = {
     intro:
       "Envie o extrato do {b}. Veja cinco movimentos, confira os saldos em {c} e exporte para {p} ou Excel.",
     trust: [
-      "Verificação 100% matemática dos saldos",
+      guidance.pt.review,
       "Eliminação automática após 30 minutos",
       "Sem subscrição obrigatória",
     ],
@@ -62,7 +63,7 @@ export const copy: Record<Locale, Text> = {
       "Que ficheiro do {b} devo enviar?",
       "Escolha um PDF sem palavra-passe por extrato, por ordem de movimento. Aceitamos digitalizações sem acesso à conta bancária.",
       "Como verificam os saldos?",
-      "Comparamos o saldo inicial mais os movimentos com o saldo final e verificamos os saldos intermédios impressos. Assinalamos diferenças superiores a 0,01.",
+      guidance.pt.review,
       "Posso experimentar antes de pagar pelo {p}?",
       "Pré-visualize cinco movimentos grátis. Um crédito por página desbloqueia todos os formatos. {c} é a moeda habitual deste mercado. Não fazemos câmbio.",
     ],
@@ -84,7 +85,7 @@ export const copy: Record<Locale, Text> = {
     intro:
       "Sube el extracto de {b}. Revisa cinco movimientos, comprueba los saldos en {c} y exporta a {p} o Excel.",
     trust: [
-      "Verificación de saldos 100 % matemática",
+      guidance.es.review,
       "Eliminación automática a los 30 minutos",
       "Sin suscripción obligatoria",
     ],
@@ -92,7 +93,7 @@ export const copy: Record<Locale, Text> = {
       "¿Qué archivo de {b} puedo subir?",
       "Un PDF sin contraseña por extracto, en orden contable. Admitimos escaneos sin acceder a tu cuenta bancaria.",
       "¿Cómo se verifican los saldos?",
-      "Sumamos los movimientos al saldo inicial y comprobamos el saldo final y los saldos intermedios impresos. Marcamos diferencias superiores a 0,01.",
+      guidance.es.review,
       "¿Puedo probar antes de pagar por {p}?",
       "Consulta cinco movimientos gratis. Un crédito por página desbloquea todos los formatos. {c} es la moneda habitual. No se convierte la divisa.",
     ],
@@ -113,7 +114,7 @@ export const copy: Record<Locale, Text> = {
     intro:
       "Déposez un relevé {b}. Consultez cinq opérations, vérifiez les soldes en {c} et exportez en {p} ou Excel.",
     trust: [
-      "Vérification des soldes 100 % mathématique",
+      guidance.fr.review,
       "Suppression automatique après 30 minutes",
       "Sans abonnement obligatoire",
     ],
@@ -121,7 +122,7 @@ export const copy: Record<Locale, Text> = {
       "Quel fichier {b} importer ?",
       "Un PDF sans mot de passe par relevé, dans l’ordre comptable. Les documents scannés sont acceptés sans connexion à votre banque.",
       "Comment les soldes sont-ils contrôlés ?",
-      "Nous ajoutons les opérations au solde initial et comparons le résultat au solde final et aux soldes intermédiaires indiqués. Les écarts supérieurs à 0,01 sont signalés.",
+      guidance.fr.review,
       "Puis-je essayer avant de payer pour {p} ?",
       "Cinq lignes sont visibles gratuitement. Un crédit par page débloque tous les formats. {c} est la devise habituelle, sans conversion.",
     ],
@@ -143,7 +144,7 @@ export const copy: Record<Locale, Text> = {
     intro:
       "Laden Sie den Auszug von {b} hoch. Prüfen Sie fünf Buchungen und die Salden in {c}. Exportieren Sie nach {p} oder Excel.",
     trust: [
-      "100 % rechnerische Saldenprüfung",
+      guidance.de.review,
       "Automatische Löschung nach 30 Minuten",
       "Kein Abo nötig",
     ],
@@ -151,7 +152,7 @@ export const copy: Record<Locale, Text> = {
       "Welche Datei von {b} kann ich hochladen?",
       "Pro Auszug eine PDF ohne Passwort in Buchungsreihenfolge. Auch Scans sind möglich. Ein Bankzugang ist nicht nötig.",
       "Wie funktioniert die Saldenprüfung?",
-      "Wir addieren die Buchungen zum Anfangssaldo und prüfen Endsaldo und ausgewiesene Zwischensalden. Abweichungen über 0,01 werden markiert.",
+      guidance.de.review,
       "Kann ich vor dem {p}-Export testen?",
       "Fünf Buchungen sind kostenlos sichtbar. Ein Credit pro Seite schaltet alle Formate frei. {c} ist die übliche Währung. Es erfolgt keine Umrechnung.",
     ],
@@ -172,7 +173,7 @@ export const copy: Record<Locale, Text> = {
     intro:
       "Carica un estratto {b}. Vedi cinque movimenti, verifica i saldi in {c} ed esporta in {p} o Excel.",
     trust: [
-      "Verifica dei saldi 100% matematica",
+      guidance.it.review,
       "Eliminazione automatica dopo 30 minuti",
       "Nessun abbonamento richiesto",
     ],
@@ -180,7 +181,7 @@ export const copy: Record<Locale, Text> = {
       "Quale file {b} posso caricare?",
       "Un PDF senza password per estratto, in ordine contabile. Accettiamo scansioni senza accesso al conto bancario.",
       "Come verificate i saldi?",
-      "Sommiamo i movimenti al saldo iniziale e controlliamo il saldo finale e quelli intermedi indicati. Segnaliamo differenze oltre 0,01.",
+      guidance.it.review,
       "Posso provare prima di pagare per {p}?",
       "Cinque righe in anteprima gratuita. Un credito per pagina sblocca tutti i formati. {c} è la valuta abituale. Non effettuiamo cambi.",
     ],
@@ -202,7 +203,7 @@ export const copy: Record<Locale, Text> = {
     intro:
       "Upload je afschrift van {b}. Bekijk vijf transacties, controleer de saldi in {c} en exporteer naar {p} of Excel.",
     trust: [
-      "100% rekenkundige saldocontrole",
+      guidance.nl.review,
       "Automatische verwijdering na 30 minuten",
       "Geen abonnement nodig",
     ],
@@ -210,7 +211,7 @@ export const copy: Record<Locale, Text> = {
       "Welk bestand van {b} kan ik uploaden?",
       "Gebruik één pdf zonder wachtwoord per afschrift in boekingsvolgorde. Scans werken ook, zonder banklogin.",
       "Hoe worden de saldi gecontroleerd?",
-      "We tellen de transacties bij het beginsaldo op en vergelijken het resultaat met het eindsaldo en de vermelde tussensaldi. Verschillen boven 0,01 worden gemarkeerd.",
+      guidance.nl.review,
       "Kan ik het voor de export naar {p} proberen?",
       "Bekijk vijf regels gratis. Eén credit per pagina geeft toegang tot alle formaten. {c} is de gebruikelijke valuta. Er vindt geen omrekening plaats.",
     ],
@@ -232,7 +233,7 @@ export const copy: Record<Locale, Text> = {
     intro:
       "Prześlij wyciąg z {b}. Zobacz pięć transakcji, sprawdź salda w {c} i eksportuj do {p} lub Excel.",
     trust: [
-      "Weryfikacja sald w 100% matematyczna",
+      guidance.pl.review,
       "Automatyczne usuwanie po 30 minutach",
       "Bez abonamentu",
     ],
@@ -240,7 +241,7 @@ export const copy: Record<Locale, Text> = {
       "Jaki plik z {b} przesłać?",
       "Jeden PDF bez hasła na wyciąg, w kolejności księgowania. Obsługujemy skany bez logowania do banku.",
       "Jak sprawdzacie salda?",
-      "Dodajemy transakcje do salda początkowego i sprawdzamy saldo końcowe oraz podane salda pośrednie. Oznaczamy różnice powyżej 0,01.",
+      guidance.pl.review,
       "Czy mogę sprawdzić wynik przed eksportem do {p}?",
       "Pięć wierszy w bezpłatnym podglądzie. Jeden kredyt za stronę odblokowuje wszystkie formaty. {c} to typowa waluta. Nie przeliczamy walut.",
     ],

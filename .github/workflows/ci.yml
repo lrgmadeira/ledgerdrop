@@ -19,6 +19,7 @@ jobs:
       - run: pnpm lint
       - run: pnpm test
       - run: pnpm ads:export --top 100 --out "$RUNNER_TEMP/ads"
+      - run: PILOT_MODE=false pnpm ads:export --top 100 --out "$RUNNER_TEMP/full"
       - run: pnpm build
   extractor:
     runs-on: ubuntu-latest
@@ -46,6 +47,7 @@ jobs:
       - run: docker compose build web extractor
       - run: docker compose up --wait --wait-timeout 180 web
       - run: docker compose exec -T -e LEDGERDROP_CI=1 web node --import tsx checks/guest.ts
-      - run: docker compose up -d worker
+      - run: docker compose up -d worker watchdog
+      - run: docker compose exec -T watchdog node --import tsx src/worker/watchdog.ts --check
       - if: always()
         run: docker compose down -v

@@ -1,3 +1,7 @@
+import { Help } from "@/components/help";
+import Link from "next/link";
+import { guidance } from "@/lib/guidance";
+import { rollout } from "@/lib/pilot";
 import { Attribution } from "@/components/attribution";
 import { alternate, origin } from "@/lib/seo";
 import type { Metadata } from "next";
@@ -17,6 +21,7 @@ export async function generateMetadata({
   return {
     title: copy.title.replace("\n", " ") + " | LedgerDrop",
     description: copy.intro,
+    robots: rollout().robots(candidate),
     metadataBase: new URL(origin),
     alternates: alternate(candidate, ""),
     openGraph: {
@@ -39,6 +44,12 @@ export default async function LocaleLayout({
     <html lang={locale}>
       <body>
         {children}
+        <footer className="shell pb-6">
+          <Link className="text-sm underline" href={`/${locale}/privacy`}>
+            {guidance[locale].privacy}
+          </Link>
+          <Help locale={locale} />
+        </footer>
         <Attribution locale={locale} />
         <div className="sr-only" aria-label="Available languages">
           {locales.map((code) => (

@@ -1,5 +1,6 @@
 "use client";
 import { measurementChoice } from "./attribution";
+import { guidance } from "@/lib/guidance";
 import Link from "next/link";
 import { PlanPicker } from "./plans";
 import { useEffect, useState } from "react";
@@ -34,8 +35,25 @@ export function JobPreview({
     formats.find((f) => f === defaultFormat) ?? "xlsx",
   );
   const t = messages(locale);
+  const g = guidance[locale];
+  const [revision, refresh] = useState(0);
+  const [deleted, setDeleted] = useState("");
+  const [expired, setExpired] = useState(false);
+  const [expiry, setExpiry] = useState(0);
+  useEffect(() => {
+    if (!expiry) return;
+    const timeout = setTimeout(
+      () => {
+        setExpired(true);
+        setData(undefined);
+      },
+      Math.max(0, expiry - Date.now()),
+    );
+    return () => clearTimeout(timeout);
+  }, [expiry]);
   const url = "/api/conversions/" + id;
   useEffect(() => {
+    if (deleted || expired) return;
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout>;
     async function poll() {
@@ -46,6 +64,7 @@ export function JobPreview({
         });
         if (!res.ok) throw Error();
         const job = await res.json();
+        setExpiry(Date.parse(job.expiresAt));
         if (job.result) {
           setData(previewSchema.parse(job.result));
           setUnlocked(job.unlocked === true);
@@ -56,7 +75,12 @@ export function JobPreview({
               body: JSON.stringify({ job: id }),
               keepalive: true,
             }).catch(() => undefined);
-        } else if (job.status === "failed") setError(job.error || t.error);
+        } else if (job.status === "failed")
+          setError(
+            ["Invalid PDF", "Password-protected PDF"].includes(job.error)
+              ? g.invalid
+              : t.error,
+          );
         else timer = setTimeout(poll, 1800);
       } catch {
         if (!controller.signal.aborted) setError(t.error);
@@ -67,13 +91,19 @@ export function JobPreview({
       clearTimeout(timer);
       controller.abort();
     };
-  }, [id, url, t.error]);
+  }, [id, url, t.error, g.invalid, revision, deleted, expired]);
   async function save() {
     setBusy(true);
     try {
       const res = await fetch(url + "/download?format=" + format, {
         method: "POST",
       });
+      if (res.status === 202) {
+        setData(undefined);
+        setPay(false);
+        refresh((v) => v + 1);
+        return;
+      }
       if (res.status === 402) {
         setPay(true);
         return;
@@ -93,38 +123,109 @@ export function JobPreview({
       setBusy(false);
     }
   }
-  if (error) return <p role="alert">{error}</p>;
-  if (!data) return <p role="status">{t.queued}…</p>;
+  async function remove() {
+    setBusy(true);
+    try {
+      const res = await fetch(url, { method: "DELETE" });
+      if (!res.ok) throw Error();
+      setDeleted((await res.json()).deletedAt);
+      setData(undefined);
+    } catch {
+      setError(t.error);
+    } finally {
+      setBusy(false);
+    }
+  }
+  if (deleted)
+    return (
+      <p role="status">
+        {g.deleted} · {new Date(deleted).toLocaleString(locale)}
+      </p>
+    );
+  if (expired)
+    return (
+      <p role="status">
+        PDF · 30 min · {new Date(expiry).toLocaleString(locale)}
+      </p>
+    );
+  const erase = (
+    <button
+      type="button"
+      className="block my-3 text-xs underline"
+      disabled={busy}
+      onClick={remove}
+    >
+      {g.remove}
+    </button>
+  );
+  if (error)
+    return (
+      <div role="alert">
+        {error}
+        {erase}
+      </div>
+    );
+  if (!data)
+    return (
+      <div>
+        <p role="status">{t.queued}…</p>
+        {erase}
+      </div>
+    );
   const pt = locale === "pt";
+  const missing = data.discrepancies.some((v) =>
+    ["missing_opening", "missing_closing", "missing_running"].includes(
+      v.reason,
+    ),
+  );
   return (
     <section className="my-4 rounded-lg bg-white p-3 text-sm">
       <strong
         className={
           data.verification_status === "VERIFIED"
             ? "text-green-800"
-            : "text-amber-800"
+            : data.verification_status === "PARTIAL_WARNING"
+              ? "text-amber-800"
+              : "text-slate-700"
         }
       >
         {data.verification_status === "VERIFIED"
-          ? "✓ 100% Balance Verified"
-          : "⚠ PARTIAL_WARNING"}
+          ? "✓ " + g.verified
+          : data.verification_status === "PREVIEW"
+            ? g.free
+            : data.verification_status === "BALANCES_MISSING"
+              ? g.missing
+              : g.flags}
       </strong>
       <p>
-        {data.transaction_count} {pt ? "movimentos" : "transactions"} ·{" "}
-        {data.page_count} {pt ? "páginas" : "pages"}
+        {data.preview_only
+          ? g.page + " 1 / " + data.page_count
+          : g.page + " × " + data.page_count}{" "}
+        · {data.transaction_count} {pt ? "movimentos" : "transactions"}
       </p>
+      {missing && data.verification_status === "PREVIEW" && <p>{g.missing}</p>}
       <div className="overflow-auto">
         <table className="w-full text-left text-xs">
           <thead>
             <tr>
-              <th>{pt ? "Data" : "Date"}</th>
-              <th>{pt ? "Descrição" : "Description"}</th>
-              <th>{pt ? "Valor" : "Amount"}</th>
+              <th>{g.date}</th>
+              <th>{g.description}</th>
+              <th>{g.amount}</th>
             </tr>
           </thead>
           <tbody>
             {data.preview.map((r) => (
-              <tr key={r.page + "-" + r.row} className="border-t">
+              <tr
+                key={r.page + "-" + r.row}
+                className={
+                  data.discrepancies.some(
+                    (v) =>
+                      v.page === r.page && (v.row === null || v.row === r.row),
+                  )
+                    ? "border-t bg-amber-100 text-amber-950"
+                    : "border-t"
+                }
+              >
                 <td>
                   {new Date(r.booking_date).toLocaleDateString(locale, {
                     timeZone: "UTC",
@@ -144,7 +245,7 @@ export function JobPreview({
       </div>
       {data.discrepancies.length > 0 && (
         <details>
-          <summary>{pt ? "Divergências" : "Discrepancies"}</summary>
+          <summary>{g.flags}</summary>
           {data.discrepancies.map((v, i) => (
             <p key={i}>
               p.{v.page} #{v.row ?? "–"} {v.reason} {v.expected} / {v.observed}{" "}
@@ -153,7 +254,7 @@ export function JobPreview({
           ))}
         </details>
       )}
-      {data.transaction_count > 0 && (
+      {(data.transaction_count > 0 || data.page_count > 1) && (
         <>
           <select
             className="my-3 border p-2"
@@ -176,12 +277,12 @@ export function JobPreview({
             onClick={save}
           >
             {unlocked
-              ? pt
-                ? "Descarregar"
-                : "Download"
-              : pt
-                ? "Desbloquear Excel/CSV · " + data.page_count + " créditos"
-                : "Unlock Full Excel/CSV · " + data.page_count + " credits"}
+              ? g.download
+              : g.unlock +
+                " Excel/CSV · " +
+                data.page_count +
+                " × " +
+                t.perDocument}
           </button>
         </>
       )}
@@ -195,6 +296,7 @@ export function JobPreview({
           </Link>
         </div>
       )}
+      {erase}
     </section>
   );
 }

@@ -1,30 +1,23 @@
 import { track } from "@/lib/attribution";
 import { randomUUID } from "node:crypto";
-import { mkdir, writeFile, unlink } from "node:fs/promises";
-import path from "node:path";
+import { mkdir, writeFile, rm } from "node:fs/promises";
+
 import { ensureGuest, apiUser } from "@/lib/session";
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
 import { conversionJobs } from "@/db/schema";
-import { conversionQueue, takeRateLimit } from "@/lib/queue";
-import { storage as storageDir } from "@/lib/preview";
+import { conversionQueue, takeRateLimit, reservePreviews } from "@/lib/queue";
+import { ttlMs, jobDir, basePath } from "@/lib/preview";
 import { env } from "@/lib/env";
 
 export const runtime = "nodejs";
-function safeFilename(filename: string): string {
-  return (
-    filename.replace(/[\u0000-\u001f\\/]/g, "_").slice(0, 200) ||
-    "statement.pdf"
-  );
-}
 export async function POST(request: NextRequest): Promise<Response> {
   const auth = request.headers.get("authorization");
   const userId = auth ? await apiUser(auth) : null;
   if (auth && !userId) return new Response(null, { status: 401 });
   if (!userId && request.headers.get("origin") !== process.env.APP_URL)
     return new NextResponse(null, { status: 403 });
-  const address =
-    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
+  const address = request.headers.get("x-real-ip")?.trim() ?? "unknown";
   if (!(await takeRateLimit(`upload:${address}`, 10, 60)))
     return NextResponse.json(
       { error: "rate_limited" },
@@ -63,8 +56,12 @@ export async function POST(request: NextRequest): Promise<Response> {
       );
   }
   const session = userId ? { id: null, userId } : await ensureGuest();
-  const expiry = new Date(Date.now() + 30 * 60_000);
-  await mkdir(storageDir, { recursive: true, mode: 0o700 });
+  if (!session.userId && !(await reservePreviews(address, uploads.length)))
+    return Response.json(
+      { error: "preview_limit" },
+      { status: 429, headers: { "Retry-After": "86400" } },
+    );
+  const expiry = new Date(Date.now() + ttlMs);
   const created: Array<{ id: string; storageKey: string; file: File }> = [];
 
   try {
@@ -72,7 +69,8 @@ export async function POST(request: NextRequest): Promise<Response> {
       const bytes = Buffer.from(await file.arrayBuffer());
       const id = randomUUID();
       const storageKey = `${id}.pdf`;
-      const target = path.join(storageDir, storageKey);
+      await mkdir(jobDir(id), { mode: 0o700 });
+      const target = basePath(id) + ".pdf";
       created.push({ id, storageKey, file });
       await writeFile(target, bytes, { flag: "wx", mode: 0o600 });
     }
@@ -82,7 +80,7 @@ export async function POST(request: NextRequest): Promise<Response> {
           id: item.id,
           guestSessionId: session.id,
           userId: session.userId,
-          sourceName: safeFilename(item.file.name),
+          sourceName: "statement.pdf",
           sourceMime: "application/pdf",
           sourceBytes: item.file.size,
           storageKey: item.storageKey,
@@ -92,7 +90,7 @@ export async function POST(request: NextRequest): Promise<Response> {
       }
     });
 
-    await conversionQueue
+    await conversionQueue()
       .addBulk(
         created.map(({ id }) => ({
           name: "convert",
@@ -104,7 +102,9 @@ export async function POST(request: NextRequest): Promise<Response> {
   } catch {
     await Promise.all(
       created.map((item) =>
-        unlink(path.join(storageDir, item.storageKey)).catch(() => undefined),
+        rm(jobDir(item.id), { recursive: true, force: true }).catch(
+          () => undefined,
+        ),
       ),
     );
     return NextResponse.json(

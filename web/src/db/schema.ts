@@ -1,4 +1,4 @@
-import type { Preview } from "@/lib/preview";
+import type { summary } from "@/lib/preview";
 import {
   pgTable,
   pgEnum,
@@ -135,7 +135,7 @@ export const conversionJobs = pgTable(
     storageKey: varchar("storage_key", { length: 256 }).notNull().unique(),
     resultStorageKey: varchar("result_storage_key", { length: 256 }),
     errorCode: varchar("error_code", { length: 80 }),
-    reconciliation: jsonb("reconciliation").$type<Preview>(),
+    reconciliation: jsonb("reconciliation").$type<ReturnType<typeof summary>>(),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -146,6 +146,11 @@ export const conversionJobs = pgTable(
     index("conversion_jobs_owner_created_idx").on(
       table.userId,
       table.createdAt,
+    ),
+    index("conversion_jobs_expiry_idx").on(table.expiresAt),
+    check(
+      "job_summary_only",
+      sql`source_name='statement.pdf' AND (reconciliation IS NULL OR (jsonb_typeof(reconciliation)='object' AND reconciliation - 'page_count' - 'transaction_count' - 'preview_only'='{}'::jsonb AND jsonb_typeof(reconciliation->'page_count')='number' AND jsonb_typeof(reconciliation->'transaction_count')='number' AND (NOT reconciliation ? 'preview_only' OR jsonb_typeof(reconciliation->'preview_only')='boolean')))`,
     ),
     index("conversion_jobs_status_idx").on(table.status),
   ],
@@ -218,6 +223,10 @@ export const adAttributionEvents = pgTable(
     landingBankSlug: text("landing_bank_slug"),
     term: text("term"),
     gclid: text("gclid"),
+    paymentIntent: text("payment_intent"),
+    invoiceId: text("invoice_id"),
+    newCustomer: boolean("new_customer"),
+    refundCents: integer("refund_cents"),
     revenueCents: integer("revenue_cents"),
     taxCents: integer("tax_cents"),
     llmUsdNano: bigint("llm_usd_nano", { mode: "number" }),
@@ -234,6 +243,12 @@ export const adAttributionEvents = pgTable(
       .defaultNow(),
   },
   (table) => [
+    index("payment_intent_idx")
+      .on(table.paymentIntent)
+      .where(sql`payment_intent IS NOT NULL`),
+    index("invoice_id_idx")
+      .on(table.invoiceId)
+      .where(sql`invoice_id IS NOT NULL`),
     index("ad_attribution_created_idx").on(table.createdAt),
     index("attribution_session_idx").on(table.guestSessionId, table.createdAt),
     index("attribution_report_idx").on(
@@ -247,6 +262,7 @@ export const usageMetrics = pgTable(
   "usage_metrics",
   {
     id: uuid("id").defaultRandom().primaryKey(),
+    eventKey: text("event_key").unique(),
     metric: varchar("metric", { length: 100 }).notNull(),
     value: numeric("value", { precision: 18, scale: 4 }).notNull().default("0"),
     dimensions: jsonb("dimensions")

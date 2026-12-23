@@ -1,3 +1,8 @@
+import { redact } from "../src/lib/logging.mjs";
+import { rollout } from "../src/lib/pilot";
+import { sitemapRows } from "../src/lib/seo";
+import { kpi } from "../src/lib/kpi";
+import { dailyExpenses } from "../src/lib/report";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { banks, bankIndex, countries, markets } from "../src/lib/banks";
@@ -10,6 +15,7 @@ import sitemap from "../src/app/sitemap";
 import robots from "../src/app/robots";
 import { landing, cost } from "../src/lib/attribution";
 
+const full = rollout({ ...process.env, PILOT_MODE: "false" });
 test("bank catalog covers all markets with localized metadata", () => {
   assert.ok(banks.length >= 120);
   assert.equal(banks.length, bankIndex.size);
@@ -34,7 +40,7 @@ test("bank catalog covers all markets with localized metadata", () => {
   }
 });
 test("sitemap has reciprocal canonical hreflang, including the directory", () => {
-  const rows = sitemap();
+  const rows = sitemapRows(full);
   assert.equal(rows.length, (banks.length + 2) * locales.length);
   const urls = new Set(rows.map((r) => r.url));
   assert.equal(rows.length, urls.size);
@@ -43,7 +49,7 @@ test("sitemap has reciprocal canonical hreflang, including the directory", () =>
     "/banks",
     ...banks.map((b) => "/convert/" + b.slug),
   ]) {
-    const { languages } = alternate("en", path);
+    const { languages } = alternate("en", path, full);
     for (const l of [...locales, "x-default"]) {
       assert.equal(
         languages[l],
@@ -55,14 +61,14 @@ test("sitemap has reciprocal canonical hreflang, including the directory", () =>
   for (const r of rows)
     assert.deepEqual(
       r.alternates?.languages,
-      alternate("en", new URL(r.url).pathname.slice(3)).languages,
+      alternate("en", new URL(r.url).pathname.slice(3), full).languages,
     );
   assert.equal(robots().sitemap, origin + "/sitemap.xml");
 });
 test("Editor exports are paused, localized, linked and within RSA limits", () => {
   const seen = new Set<string>();
   for (const country of countries) {
-    const rows = editorRows(country, 100);
+    const rows = editorRows(country, 100, full);
     assert.equal(rows[0]?.["Campaign status"], "Paused");
     assert.ok(
       rows.some(
@@ -107,4 +113,72 @@ test("invalid attribution and unknown model costs fail closed", () => {
     null,
   );
   assert.ok(csv([{ label: '=CMD("")' }]).includes("'=CMD"));
+});
+test("pilot settings gate all public surfaces and full mode restores catalog", () => {
+  const pilot = rollout({ NODE_ENV: "test" });
+  assert.equal(pilot.catalog.length, 5);
+  assert.equal(sitemapRows(pilot).length, 14);
+  assert.equal(sitemap().length, sitemapRows(rollout()).length);
+  assert.deepEqual(pilot.robots("pt", "wise"), { index: false, follow: false });
+  assert.ok(!pilot.robots("de", "sparkasse").index);
+  assert.ok(full.robots("de", "sparkasse").index);
+  const links = countries
+    .flatMap((c) => editorRows(c, 100, pilot))
+    .filter((r) => r["Final URL"]);
+  assert.deepEqual(
+    new Set(links.map((r) => r["Ad group"])),
+    new Set(pilot.catalog.map((b) => b.slug)),
+  );
+  for (const row of links)
+    assert.match(new URL(row["Final URL"]!).pathname, /^\/(pt|en)\/convert\//);
+  assert.equal(
+    redact(Error("PT50001234567890123456789 customer")),
+    "[redacted]",
+  );
+  assert.equal(redact("arbitrary transaction text"), "[redacted]");
+});
+test("daily expenses and strict stop loss thresholds", () => {
+  const row = {
+    date: "2026-03-01",
+    country: "PT",
+    bank: "revolut",
+    campaign: "test",
+    adSpendCents: 30,
+  };
+  const costs = dailyExpenses(
+    JSON.stringify([row, row, { ...row, date: "2026-03-02" }]),
+    [new Date("2026-03-01"), new Date("2026-03-02")],
+  );
+  assert.equal(costs[0]?.adSpendCents, 60);
+  const h = {
+    completed: 19,
+    failed: 1,
+    paid: 19,
+    verified: 18,
+    creditRefunds: 1,
+    waiting: 0,
+    active: 1,
+    disk: 50,
+    queueOk: true,
+  };
+  assert.deepEqual(kpi([], h, 100n, 5, "1").alerts, []);
+  const alerts = kpi(
+    [
+      {
+        net_contribution_eur: "-1.20",
+        ads_eur: "1.00",
+        llm_usd: "1.200000000",
+        refund_count: "1",
+        payments: "1",
+        new_customers: "1",
+        stop_loss: "YES",
+      },
+    ],
+    { ...h, failed: 2 },
+    100n,
+    5,
+    "1",
+  );
+  assert.deepEqual(alerts.alerts, ["FAILURES", "REFUNDS", "API_CAP", "CAC"]);
+  assert.equal(alerts.net, -120n);
 });

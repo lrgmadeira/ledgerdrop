@@ -2,11 +2,12 @@ import { Client } from "pg";
 import { parseArgs } from "node:util";
 import { readFile, writeFile } from "node:fs/promises";
 import { z } from "zod";
-import { expenses, report, offline } from "../src/lib/report";
+import { dailyExpenses, expenses, report, offline } from "../src/lib/report";
 import { csv } from "../src/lib/csv";
 const { values } = parseArgs({
   options: {
     costs: { type: "string" },
+    spend: { type: "string" },
     from: { type: "string" },
     until: { type: "string" },
     offline: { type: "string" },
@@ -28,9 +29,10 @@ const bounds: [Date, Date] = [
   values.until ? new Date(date.parse(values.until)) : new Date(),
 ];
 if (bounds[0] >= bounds[1]) throw Error("Invalid UTC range");
+if (values.costs && values.spend) throw Error("Choose a single expense source");
 const costs = values.costs
   ? expenses.parse(JSON.parse(await readFile(values.costs, "utf8")))
-  : [];
+  : dailyExpenses(values.spend ?? process.env.AD_SPEND_JSON, bounds);
 const db = new Client({
   connectionString: connection,
   connectionTimeoutMillis: 5000,

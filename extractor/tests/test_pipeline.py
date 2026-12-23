@@ -43,7 +43,7 @@ def page(n: int) -> Page:
         uncertain=False,
         transactions=[
             RawRow(
-                date=f"0{i + 1}/05/2025",
+                date=f"2025-05-0{i + 1}",
                 value_date=None,
                 description="=SUM(A1)",
                 debit=None,
@@ -60,7 +60,8 @@ def page(n: int) -> Page:
 @pytest.mark.parametrize("scan", [False, True])
 def test_pipeline(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, scan: bool) -> None:
     identifier = str(uuid4())
-    base = tmp_path / identifier
+    base = tmp_path / identifier / identifier
+    base.parent.mkdir()
     statement(base.with_suffix(".pdf"), scan)
     monkeypatch.setattr(main, "JOB_DATA_DIR", tmp_path)
     monkeypatch.setenv("EXTRACTOR_SECRET", "x" * 32)
@@ -76,7 +77,7 @@ def test_pipeline(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, scan: bool) -
 
     monkeypatch.setattr(pdf, "extract", model)
     client = TestClient(main.app)
-    payload = {"job_id": identifier}
+    payload = {"job_id": identifier, "preview_only": False, "expires": 4102444800}
     assert client.post("/convert", json=payload).status_code == 403
     response = client.post(
         "/convert", json=payload, headers={"Authorization": "Bearer " + "x" * 32}
@@ -142,8 +143,52 @@ def test_amounts() -> None:
     assert money("1.250,45 €") == Decimal("1250.45")
     assert money("(1 250,45)") == Decimal("-1250.45")
     p = page(0)
-    assert not reconcile([p.model_copy(update={"closing_balance": "103,01"})]).issues
+    assert any(
+        i.reason == "rounding_delta"
+        for i in reconcile([p.model_copy(update={"closing_balance": "103,01"})]).issues
+    )
     assert reconcile([p.model_copy(update={"closing_balance": "103,02"})]).issues
     assert reconcile([p.model_copy(update={"opening_balance": None})]).issues
     p.transactions[0] = p.transactions[0].model_copy(update={"debit": "1,00", "credit": None})
     assert reconcile([p]).calculated == Decimal("101.00")
+
+
+def test_first_page_and_review(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    identifier = str(uuid4())
+    base = tmp_path / identifier / identifier
+    base.parent.mkdir()
+    statement(base.with_suffix(".pdf"), False)
+    monkeypatch.setattr(main, "JOB_DATA_DIR", tmp_path)
+    monkeypatch.setenv("EXTRACTOR_SECRET", "x" * 32)
+    calls: list[int] = []
+
+    def model(*args: object) -> Page:
+        calls.append(1)
+        return page(0)
+
+    monkeypatch.setattr(pdf, "extract", model)
+    client = TestClient(main.app)
+    payload = {"job_id": identifier, "preview_only": True, "expires": 4102444800}
+    headers = {"Authorization": "Bearer " + "x" * 32}
+    data = client.post("/convert", json=payload, headers=headers).json()
+    assert data["verification_status"] == "PREVIEW" and data["page_count"] == 2
+    assert len(calls) == 1 and not base.with_suffix(".xlsx").exists()
+    for field in ("opening_balance", "closing_balance"):
+        monkeypatch.setattr(
+            pdf, "extract", lambda *_, field=field: page(0).model_copy(update={field: None})
+        )
+        payload["preview_only"] = False
+        assert (
+            client.post("/convert", json=payload, headers=headers).json()["verification_status"]
+            == "BALANCES_MISSING"
+        )
+    p = page(0).model_copy(update={"uncertain": True})
+    p.transactions[0] = p.transactions[0].model_copy(
+        update={"date": "01/02/2025", "balance": None, "credit": None, "amount": "1.00"}
+    )
+    assert {"low_confidence_ocr", "missing_running", "ambiguous_date", "missing_direction"} <= {
+        i.reason for i in reconcile([p], {1}).issues if i.row == 1
+    }
+    from app.privacy import redact
+
+    assert redact("PT50001234567890123456789 private row") == "[redacted]"

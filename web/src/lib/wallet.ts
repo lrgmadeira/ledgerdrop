@@ -5,6 +5,7 @@ import {
   creditLedger as ledger,
   conversionJobs as jobs,
   subscriptions,
+  usageMetrics,
 } from "@/db/schema";
 
 export type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
@@ -91,8 +92,10 @@ export async function lockJob(tx: Tx, id: string) {
 export function ready(job: Job) {
   return Boolean(
     job.expiresAt > new Date() &&
-      job.resultStorageKey &&
-      job.reconciliation?.transaction_count &&
+      (job.resultStorageKey || job.reconciliation?.preview_only) &&
+      (job.reconciliation?.transaction_count ||
+        (job.reconciliation?.preview_only &&
+          job.reconciliation.page_count > 1)) &&
       ["completed", "review_required"].includes(job.status),
   );
 }
@@ -106,14 +109,26 @@ export async function unlock(tx: Tx, job: Job, w: typeof wallets.$inferSelect) {
     throw Error("Inconsistent unlock");
   await tx
     .update(jobs)
-    .set({ unlockedAt: new Date() })
+    .set({
+      unlockedAt: new Date(),
+      ...(job.reconciliation?.preview_only
+        ? { status: "queued" as const, completedAt: null }
+        : {}),
+    })
     .where(eq(jobs.id, job.id));
   return true;
 }
 
 export async function failJob(
   id: string,
-  errorCode: string,
+  errorCode:
+    | "Invalid PDF"
+    | "Password-protected PDF"
+    | "Missing export"
+    | "Extraction failed"
+    | "No transactions"
+    | "Expired"
+    | "Deleted",
   missingExport = false,
 ) {
   await db.transaction(async (tx) => {
@@ -124,6 +139,14 @@ export async function failJob(
       (!missingExport && !["processing", "queued"].includes(job.status))
     )
       return;
+    if (errorCode !== "Deleted")
+      await tx
+        .insert(usageMetrics)
+        .values({
+          metric: "extraction_failed",
+          value: "1",
+          dimensions: { stage: job.unlockedAt ? "paid" : "preview" },
+        });
     if (job.unlockedAt) {
       const [debit] = await tx
         .select()
@@ -136,6 +159,9 @@ export async function failJob(
         .where(eq(wallets.id, debit.walletId))
         .for("update");
       if (!w) throw Error("Missing wallet");
+      await tx
+        .insert(usageMetrics)
+        .values({ metric: "credit_refund", value: "1" });
       await post(tx, w, -debit.amount, "refund", "refund:" + id, id);
     }
     await tx

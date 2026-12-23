@@ -82,7 +82,7 @@ export default async function Home({
             </span>
             <h2>{t.how}</h2>
           </div>
-          <p>Clear source data in. Verified accounting files out.</p>
+          <p>{t.step2Body}</p>
         </div>
         <div className="steps">
           {steps.map((step, index) => (
@@ -107,7 +107,7 @@ export default async function Home({
           <div className="bank-list">
             <span>PDF STATEMENTS</span>
             <span>SCANNED PAGES</span>
-            <span>INVOICE BATCHES</span>
+
             <span>EXCEL</span>
             <span>CSV</span>
             <span>EUROPE · EUR</span>

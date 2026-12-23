@@ -50,8 +50,8 @@ test("Stripe billing and passwordless authentication", async (t) => {
     [guest],
   );
   await pool.query(
-    "insert into conversion_jobs(id,guest_session_id,status,source_name,source_mime,source_bytes,storage_key,result_storage_key,reconciliation,expires_at) values($1,$2,'completed','test.pdf','application/pdf',20,'test.pdf','test.xlsx',$3,now()+interval '1 day')",
-    [job, guest, { page_count: 7, transaction_count: 20 }],
+    "insert into conversion_jobs(id,guest_session_id,status,source_name,source_mime,source_bytes,storage_key,result_storage_key,reconciliation,expires_at) values($1,$2,'completed','statement.pdf','application/pdf',20,'test.pdf',null,$3,now()+interval '1 day')",
+    [job, guest, { page_count: 7, transaction_count: 2, preview_only: true }],
   );
   await pool.query(
     "insert into checkouts(id,guest_id,job_id,plan,price) values('cs_1',$1,$2,'PACK_50','price_pack'),('cs_2',$1,null,'ACCOUNTANT_MONTHLY',$3)",
@@ -86,7 +86,7 @@ test("Stripe billing and passwordless authentication", async (t) => {
       utm_medium: "cpc",
       utm_campaign: "ld-pt-pt",
       utm_term: "extrato pdf",
-      landing_bank_slug: "cgd",
+      landing_bank_slug: "caixa-geral-de-depositos",
       gclid: "click123",
     });
     await capture(tx, guest, { locale: "en" });
@@ -109,6 +109,7 @@ test("Stripe billing and passwordless authentication", async (t) => {
   });
   const payment = {
     id: "cs_1",
+    payment_intent: "pi_1",
     mode: "payment",
     payment_status: "paid",
     customer: "cus_1",
@@ -187,7 +188,7 @@ test("Stripe billing and passwordless authentication", async (t) => {
       assert.equal(
         (
           await pool.query(
-            "select id from conversion_jobs where unlocked_at is not null and user_id is not null",
+            "select id from conversion_jobs where status='queued' and unlocked_at is not null and user_id is not null",
           )
         ).rowCount,
         1,
@@ -214,7 +215,7 @@ test("Stripe billing and passwordless authentication", async (t) => {
         [
           {
             country: "PT",
-            bank: "cgd",
+            bank: "caixa-geral-de-depositos",
             campaign: "ld-pt-pt",
             adSpendCents: 100,
             stripeFeesCents: 40,
@@ -224,7 +225,7 @@ test("Stripe billing and passwordless authentication", async (t) => {
         ],
         "0.90",
       );
-      const bank = rows.find((g) => g.bank === "cgd");
+      const bank = rows.find((g) => g.bank === "caixa-geral-de-depositos");
       assert.equal(bank?.gross_eur, "11.07");
       assert.equal(bank?.tax_eur, "2.07");
       assert.equal(bank?.llm_usd, "0.019500000");
@@ -234,6 +235,42 @@ test("Stripe billing and passwordless authentication", async (t) => {
       assert.ok(data.includes('"11.07","EUR"'));
       assert.equal(data.split("click123").length, 2);
       assert.doesNotMatch(data, /cs_1|example.test/);
+      assert.equal(bank?.new_customers, "1");
+      assert.equal(bank?.stop_loss, "NO");
+      for (const event of ["evt_ref1", "evt_ref2"])
+        assert.equal(
+          await send(
+            event,
+            {
+              id: "re_1",
+              currency: "eur",
+              status: "succeeded",
+              payment_intent: "pi_1",
+              created: Math.floor(Date.now() / 1000),
+              amount: 1107,
+            },
+            "refund.updated",
+          ),
+          200,
+        );
+      const lost = (
+        await report(
+          pool,
+          bounds,
+          [
+            {
+              country: "PT",
+              bank: "caixa-geral-de-depositos",
+              campaign: "ld-pt-pt",
+              adSpendCents: 100,
+            },
+          ],
+          "0.90",
+        )
+      ).find((r) => r.country === "PT");
+      assert.equal(lost?.refunds_eur, "9.00");
+      assert.equal(lost?.net_contribution_eur, "-1.44");
+      assert.equal(lost?.stop_loss, "YES");
       await db.transaction((tx) => revoke(tx, guest));
       assert.doesNotMatch(await offline(pool, bounds, "Purchase"), /click123/);
     },

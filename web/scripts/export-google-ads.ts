@@ -1,8 +1,9 @@
+import { rollout } from "../src/lib/pilot";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { z } from "zod";
-import { countries, markets } from "../src/lib/banks";
+import { countries } from "../src/lib/banks";
 import { csv } from "../src/lib/csv";
 import { editorRows } from "../src/lib/ads";
 const { values } = parseArgs({
@@ -19,7 +20,12 @@ const targets = countries.filter(
 if (!targets.length) throw Error("Unknown country");
 await mkdir(values.out, { recursive: true });
 for (const country of targets) {
-  const path = join(values.out, country + "-" + markets[country][0] + ".csv");
-  await writeFile(path, csv(editorRows(country, top)));
+  const rows = editorRows(country, top);
+  if (!rows.length) continue;
+  const path = join(
+    values.out,
+    country + "-" + rollout().marketLocale(country) + ".csv",
+  );
+  await writeFile(path, csv(rows));
   console.log(path);
 }

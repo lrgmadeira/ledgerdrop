@@ -3,7 +3,7 @@ import { zipSync } from "fflate";
 import { z } from "zod";
 import { identity, ownedJob } from "@/lib/session";
 import { accountant, ready, failJob } from "@/lib/wallet";
-import { storage, suffix, formats } from "@/lib/preview";
+import { basePath, suffix, formats } from "@/lib/preview";
 
 export async function POST(req: Request) {
   const actor = await identity();
@@ -29,7 +29,7 @@ export async function POST(req: Request) {
     if (!job?.unlockedAt || !ready(job))
       return new Response(null, { status: 404 });
     const name = job.id + suffix(format.data);
-    const path = storage + "/" + name;
+    const path = basePath(job.id) + suffix(format.data);
     try {
       size += (await stat(path)).size;
       if (size > 50 * 1024 * 1024) return new Response(null, { status: 413 });

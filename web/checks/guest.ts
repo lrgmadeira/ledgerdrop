@@ -2,7 +2,10 @@ import { unzipSync } from "fflate";
 import assert from "node:assert/strict";
 import { writeFile } from "node:fs/promises";
 import { pool } from "../src/db";
-import { storage } from "../src/lib/preview";
+import { purgeExpired } from "../src/lib/artifacts";
+import { connection, conversionQueue } from "../src/lib/queue";
+import { access } from "node:fs/promises";
+import { basePath, jobDir } from "../src/lib/preview";
 
 assert.equal(process.env.LEDGERDROP_CI, "1");
 const url = "http://127.0.0.1:3000/api/conversions";
@@ -15,20 +18,27 @@ for (const marker of [
   "FAQPage",
   "SoftwareApplication",
   "DATEV",
-  "/de/convert/sparkasse",
+  "/en/convert/sparkasse",
   "/pt/banks",
 ])
   assert.ok(html.includes(marker), marker);
 assert.equal((await fetch(site + "/en/convert/no-such-bank")).status, 404);
 const map = await (await fetch(site + "/sitemap.xml")).text();
 assert.match(map, /hreflang="pt"/);
-assert.match(map, /\/pl\/convert\/wise/);
+assert.doesNotMatch(map, /\/pl\/convert\/wise/);
+assert.match(map, /\/pt\/convert\/caixa-geral-de-depositos/);
+const excluded = await (await fetch(site + "/pt/convert/wise")).text();
+assert.match(excluded, /noindex, nofollow/);
+assert.doesNotMatch(html, /noindex, nofollow/);
+const directory = await (await fetch(site + "/pt/banks")).text();
+assert.doesNotMatch(directory, /\/convert\/wise/);
+assert.match(directory, /\/convert\/revolut/);
 assert.match(await (await fetch(site + "/robots.txt")).text(), /sitemap.xml/);
 const body = new FormData();
 body.append(
   "files",
   new Blob(["%PDF-1.7\n%%EOF"], { type: "application/pdf" }),
-  "synthetic.pdf",
+  "PT50001234567890123456789.pdf",
 );
 const upload = await fetch(url, { method: "POST", body, headers: { origin } });
 assert.equal(upload.status, 202);
@@ -48,23 +58,47 @@ const preview = Array.from({ length: 5 }, (_, i) => ({
   amount: "1.00",
   currency: "EUR",
   description: "row " + i,
-  balance: null,
+  balance: "100.00",
   page: 1,
   row: i + 1,
 }));
 const result = {
-  verification_status: "VERIFIED",
+  preview_only: true,
+  verification_status: "PREVIEW",
   transaction_count: 6,
   page_count: 2,
   preview,
   discrepancies: [],
   vision_pages: [],
 };
-await writeFile(storage + "/" + id + ".xlsx", "synthetic");
+
+await writeFile(basePath(id) + ".preview", JSON.stringify(result));
 await pool.query(
   "update conversion_jobs set status='completed',result_storage_key=$1,reconciliation=$2 where id=$3",
-  [id + ".xlsx", result, id],
+  [null, { page_count: 2, transaction_count: 6, preview_only: true }, id],
 );
+const persisted = (
+  await pool.query("select * from conversion_jobs where id=$1", [id])
+).rows[0];
+assert.doesNotMatch(JSON.stringify(persisted), /PT5000|row 1|description/);
+await assert.rejects(
+  pool.query("update conversion_jobs set reconciliation=$1 where id=$2", [
+    result,
+    id,
+  ]),
+);
+const retry = () => fetch(url, { method: "POST", body, headers: { origin } });
+const attempts = await Promise.all([retry(), retry(), retry()]);
+assert.deepEqual(attempts.map((r) => r.status).sort(), [202, 202, 429]);
+const expired = (await attempts.find((r) => r.status === 202)!.json()).jobs[0]
+  .id;
+await pool.query(
+  "update conversion_jobs set expires_at=now()-interval '1 second' where id=$1",
+  [expired],
+);
+await purgeExpired();
+await assert.rejects(access(jobDir(expired)));
+assert.equal(await conversionQueue().getJob(expired), undefined);
 const response = await fetch(endpoint, { headers });
 assert.deepEqual((await response.json()).result, result);
 const unlock = () => fetch(download, { method: "POST", headers });
@@ -77,7 +111,30 @@ await pool.query(
 );
 assert.deepEqual(
   (await Promise.all([unlock(), unlock()])).map((r) => r.status),
-  [200, 200],
+  [202, 202],
+);
+assert.equal(
+  (await pool.query("select status from conversion_jobs where id=$1", [id]))
+    .rows[0].status,
+  "queued",
+);
+assert.equal((await fetch(endpoint, { headers })).status, 200);
+await writeFile(basePath(id) + ".xlsx", "synthetic");
+await writeFile(
+  basePath(id) + ".preview",
+  JSON.stringify({
+    ...result,
+    preview_only: false,
+    verification_status: "VERIFIED",
+  }),
+);
+await pool.query(
+  "update conversion_jobs set status='completed',result_storage_key=$1,reconciliation=$2 where id=$3",
+  [
+    id + ".xlsx",
+    { page_count: 2, transaction_count: 6, preview_only: false },
+    id,
+  ],
 );
 assert.equal((await fetch(download, { headers })).status, 200);
 assert.equal(
@@ -135,4 +192,16 @@ await pool.query(
   [uid],
 );
 assert.equal((await batch()).status, 403);
+assert.equal(
+  (await fetch(endpoint, { method: "DELETE", headers: { origin } })).status,
+  404,
+);
+const deleted = await fetch(endpoint, { method: "DELETE", headers });
+assert.equal(deleted.status, 200);
+assert.ok(Date.parse((await deleted.json()).deletedAt));
+await assert.rejects(access(jobDir(id)));
+assert.equal((await fetch(endpoint, { headers })).status, 404);
+assert.equal((await fetch(download, { headers })).status, 404);
+await conversionQueue().close();
+await connection.quit();
 await pool.end();

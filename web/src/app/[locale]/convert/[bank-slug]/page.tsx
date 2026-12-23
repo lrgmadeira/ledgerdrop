@@ -1,27 +1,28 @@
+import { rollout, canonicalSlug } from "@/lib/pilot";
+import { permanentRedirect } from "next/navigation";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { bankIndex, banks } from "@/lib/banks";
+import { bankIndex } from "@/lib/banks";
 import { copy, bankContent } from "@/lib/bank-copy";
 import { alternate } from "@/lib/seo";
-import { isLocale, locales } from "@/lib/locales";
+import { isLocale } from "@/lib/locales";
 import { messages } from "@/lib/messages";
 import { UploadForm } from "@/components/upload-form";
 import { LocalePicker } from "@/components/locale-picker";
 
-export const dynamic = "force-static";
-export const revalidate = 86400;
-export function generateStaticParams() {
-  return locales.flatMap((locale) =>
-    banks
-      .filter((b) => b.locale === locale && b.rank === 1)
-      .map((b) => ({ locale, "bank-slug": b.slug })),
-  );
-}
+export const dynamic = "force-dynamic";
 type Props = { params: Promise<{ locale: string; "bank-slug": string }> };
 async function resolve({ params }: Props) {
   const { locale, "bank-slug": slug } = await params;
-  const bank = bankIndex.get(slug);
+  const bank = bankIndex.get(canonicalSlug(slug));
   if (!isLocale(locale) || !bank) notFound();
+  if (slug !== bank.slug)
+    permanentRedirect(
+      ("/" +
+        locale +
+        "/convert/" +
+        bank.slug) as `/${typeof locale}/convert/${string}`,
+    );
   return {
     bank,
     locale,
@@ -30,8 +31,9 @@ async function resolve({ params }: Props) {
   };
 }
 export async function generateMetadata(props: Props) {
-  const { title, description, alternates } = await resolve(props);
+  const { bank, locale, title, description, alternates } = await resolve(props);
   return {
+    robots: rollout().robots(locale, bank.slug),
     title: title + " | LedgerDrop",
     description,
     alternates,

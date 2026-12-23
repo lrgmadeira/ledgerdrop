@@ -1,3 +1,4 @@
+import { rollout } from "./pilot";
 import { banks, markets, type Country, presetLabel } from "./banks";
 import type { Locale } from "./locales";
 import { copy } from "./bank-copy";
@@ -81,8 +82,24 @@ const assets: Record<
     ["darmowy", "darmowe", "za darmo", "piracki"],
   ],
 };
-export function editorRows(country: Country, top = 10): Row[] {
-  const [locale, , , target] = markets[country];
+export function editorRows(
+  country: Country,
+  top = 10,
+  policy = rollout(),
+): Row[] {
+  const locale = policy.marketLocale(country);
+  const target = markets[country][3];
+  const eligible = policy.catalog
+    .filter((b) => b.country === country)
+    .slice(0, top);
+  if (
+    policy.active &&
+    !eligible.length &&
+    !policy.languages.includes(markets[country][0])
+  )
+    return [];
+  if (!eligible.length && !policy.catalog.some((b) => b.international))
+    return [];
   const [to, format, balance, first, second, convert, negatives] =
     assets[locale];
   const Campaign = "ld-" + country.toLowerCase() + "-" + locale;
@@ -110,7 +127,8 @@ export function editorRows(country: Country, top = 10): Row[] {
     rows.push({ Campaign, Keyword, "Match type": "Campaign negative" });
   }
   for (const bank of banks.filter(
-    (b) => (b.country === country && b.rank <= top) || b.international,
+    (b) =>
+      eligible.includes(b) || (policy.catalog.includes(b) && b.international),
   )) {
     const group = { Campaign, "Ad group": bank.slug };
     rows.push({ ...group, "Max CPC": "0.10" });

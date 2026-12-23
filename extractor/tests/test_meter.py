@@ -38,6 +38,7 @@ def test_usage_includes_failed_calls_without_statement_content(tmp_path: Path) -
         "id": "test-call",
         "model": "gpt-4o-mini",
         "input": 400,
+        "vision": False,
         "cached": 100,
         "output": 20,
     }

@@ -2,7 +2,11 @@ import { and, eq, gt } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { Tx } from "./wallet";
-import { guestSessions, adAttributionEvents as events } from "@/db/schema";
+import {
+  guestSessions,
+  usageMetrics,
+  adAttributionEvents as events,
+} from "@/db/schema";
 import { bankIndex, countries } from "./banks";
 import { locales } from "./locales";
 
@@ -12,7 +16,11 @@ const field = (len: number) =>
     .trim()
     .min(1)
     .max(len)
-    .regex(/^[\p{L}\d_][\p{L}\p{M}\d ._+/'’-]*$/u)
+    .refine(
+      (v) =>
+        !/(?:[A-Z]{2}\d{2}[A-Z\d]{10,}|\d{7,})/i.test(v.replace(/[ -]/g, "")),
+    )
+    .pipe(z.string().regex(/^[\p{L}\d_][\p{L}\p{M}\d ._+/'’-]*$/u))
     .optional()
     .catch(undefined);
 export const landing = z.object({
@@ -99,9 +107,14 @@ type Kind =
   | "preview_shown"
   | "checkout_started"
   | "payment_succeeded"
+  | "refund"
   | "llm_usage";
 type Metrics = Pick<
   Event,
+  | "paymentIntent"
+  | "invoiceId"
+  | "newCustomer"
+  | "refundCents"
   | "revenueCents"
   | "taxCents"
   | "llmUsdNano"
@@ -150,6 +163,7 @@ export async function track(
     : {};
   if (
     !parent?.consentedAt &&
+    kind !== "refund" &&
     kind !== "payment_succeeded" &&
     kind !== "llm_usage"
   )
@@ -161,8 +175,15 @@ export async function track(
 }
 
 export const meter = z.object({
-  id: z.string().max(200),
-  model: z.string().max(150),
+  id: z
+    .string()
+    .max(200)
+    .regex(/^[A-Za-z0-9_-]+$/),
+  model: z
+    .string()
+    .max(150)
+    .regex(/^[A-Za-z0-9._:-]+$/),
+  vision: z.boolean().optional(),
   input: z.number().int().nonnegative().nullable(),
   cached: z.number().int().nonnegative().nullable(),
   output: z.number().int().nonnegative().nullable(),
@@ -192,11 +213,21 @@ export async function recordUsage(
   job: string,
   call: z.infer<typeof meter>,
 ) {
+  const nano = cost(call);
+  await tx
+    .insert(usageMetrics)
+    .values({
+      metric: nano === null ? "unpriced_call" : "api_nano_usd",
+      eventKey: "model:" + call.id,
+      value: String(nano ?? 1),
+      dimensions: { mode: call.vision ? "vision" : "text" },
+    })
+    .onConflictDoNothing();
   await track(tx, "llm_usage", call.id, null, "pdf_uploaded:" + job, {
     model: call.model,
     inputTokens: call.input,
     cachedTokens: call.cached,
     outputTokens: call.output,
-    llmUsdNano: cost(call),
+    llmUsdNano: nano,
   });
 }

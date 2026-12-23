@@ -1,10 +1,12 @@
+import { stripe } from "./stripe";
 import { track } from "./attribution";
 import type Stripe from "stripe";
-import { and, eq, sql, desc } from "drizzle-orm";
+import { and, eq, sql, desc, isNotNull } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
 import {
   checkouts,
+  adAttributionEvents as events,
   conversionJobs,
   users,
   subscriptions,
@@ -69,6 +71,11 @@ async function fulfill(tx: Tx, s: Stripe.Checkout.Session, paidAt: Date) {
       .update(users)
       .set({ stripeCustomerId: customer })
       .where(eq(users.id, account.id));
+  const [previous] = await tx
+    .select({ id: checkouts.id })
+    .from(checkouts)
+    .where(and(eq(checkouts.userId, account.id), isNotNull(checkouts.paidAt)))
+    .limit(1);
   const job = order.jobId ? await lockJob(tx, order.jobId) : undefined;
   const w = await wallet(tx, { userId: account.id });
   await post(tx, w, plan.credits, "purchase", "checkout:" + s.id, s.id);
@@ -131,6 +138,9 @@ async function fulfill(tx: Tx, s: Stripe.Checkout.Session, paidAt: Date) {
     .where(eq(checkouts.id, s.id));
   await track(tx, "payment_succeeded", s.id, null, "checkout_started:" + s.id, {
     createdAt: paidAt,
+    paymentIntent: idOf(s.payment_intent) ?? null,
+    invoiceId: idOf(s.invoice) ?? null,
+    newCustomer: !previous,
     revenueCents: s.amount_total,
     taxCents: s.total_details?.amount_tax ?? null,
   });
@@ -247,6 +257,45 @@ export async function processEvent(event: Stripe.Event) {
       case "checkout.session.async_payment_succeeded":
         await fulfill(tx, event.data.object, new Date(event.created * 1000));
         break;
+      case "refund.created":
+      case "refund.updated": {
+        const refund = event.data.object;
+        const intent = idOf(refund.payment_intent);
+        if (
+          !intent ||
+          refund.currency !== "eur" ||
+          refund.status !== "succeeded"
+        )
+          break;
+        let [payment] = await tx
+          .select()
+          .from(events)
+          .where(eq(events.paymentIntent, intent));
+        if (!payment) {
+          const [link] = (
+            await stripe().invoicePayments.list({
+              payment: { type: "payment_intent", payment_intent: intent },
+              limit: 1,
+            })
+          ).data;
+          const invoice = idOf(link?.invoice);
+          if (invoice)
+            [payment] = await tx
+              .select()
+              .from(events)
+              .where(eq(events.invoiceId, invoice));
+        }
+        if (!payment?.eventKey || !payment.revenueCents)
+          throw Error("Pending original payment");
+        const gross = BigInt(payment.revenueCents);
+        const net =
+          BigInt(refund.amount) * (gross - BigInt(payment.taxCents ?? 0));
+        await track(tx, "refund", refund.id, null, payment.eventKey, {
+          refundCents: Number((net + gross / 2n) / gross),
+          createdAt: new Date(refund.created * 1000),
+        });
+        break;
+      }
       case "invoice.paid":
         await refill(tx, event.data.object, event.id);
         break;

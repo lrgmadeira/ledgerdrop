@@ -2,6 +2,8 @@ name: ledgerdrop
 services:
   web:
     image: ledgerdrop-web:local
+    tmpfs:
+      - /tmp:mode=1777,size=256m
     command: ["sh", "-c", "node_modules/.bin/tsx src/db/migrate.ts && exec node server.js"]
     build:
       context: ./web
@@ -9,6 +11,9 @@ services:
         NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-https://localhost}
     environment: &web-env
       NODE_ENV: production
+      PILOT_MODE: ${PILOT_MODE:-true}
+      PILOT_ALLOWED_LOCALES: ${PILOT_ALLOWED_LOCALES:-pt,en}
+      PILOT_ALLOWED_BANKS: ${PILOT_ALLOWED_BANKS:-revolut,millennium-bcp,caixa-geral-de-depositos,santander-pt,sparkasse}
       DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL in .env}
       REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
       EXTRACTOR_URL: ${EXTRACTOR_URL:-http://extractor:8000}
@@ -31,7 +36,7 @@ services:
       redis: { condition: service_healthy }
       extractor: { condition: service_healthy }
     volumes:
-      - job-data:/var/lib/ledgerdrop/jobs
+      - volatile-jobs:/var/lib/ledgerdrop/jobs
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
       interval: 30s
@@ -51,10 +56,34 @@ services:
       STRIPE_SECRET_KEY: ""
       STRIPE_WEBHOOK_SECRET: ""
     volumes:
-      - job-data:/var/lib/ledgerdrop/jobs
+      - volatile-jobs:/var/lib/ledgerdrop/jobs
+    restart: unless-stopped
+  watchdog:
+    image: ledgerdrop-web:local
+    command: ["node_modules/.bin/tsx", "src/worker/watchdog.ts"]
+    depends_on:
+      web: { condition: service_healthy }
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL}
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
+      EXTRACTOR_URL: http://extractor:8000
+      SESSION_SECRET: ${SESSION_SECRET:?Set SESSION_SECRET}
+      USD_TO_EUR: ${USD_TO_EUR:-}
+      DAILY_API_SPEND_CAP_EUR: ${DAILY_API_SPEND_CAP_EUR:-10}
+      STRIPE_FEE_BPS: ${STRIPE_FEE_BPS:-150}
+      STRIPE_FEE_FIXED_CENTS: ${STRIPE_FEE_FIXED_CENTS:-25}
+      REFUND_ALERT_PERCENT: ${REFUND_ALERT_PERCENT:-5}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
+      AD_SPEND_JSON: ${AD_SPEND_JSON:-[]}
+    volumes:
+      - volatile-jobs:/var/lib/ledgerdrop/jobs:ro
     restart: unless-stopped
   extractor:
     mem_limit: 2g
+    tmpfs:
+      - /tmp:mode=1777,size=256m
     build: ./extractor
     environment:
       OPENAI_API_KEY: ${OPENAI_API_KEY:?Set OPENAI_API_KEY}
@@ -65,7 +94,7 @@ services:
       JOB_DATA_DIR: /var/lib/ledgerdrop/jobs
       UPLOAD_MAX_BYTES: ${UPLOAD_MAX_BYTES:-20971520}
     volumes:
-      - job-data:/var/lib/ledgerdrop/jobs
+      - volatile-jobs:/var/lib/ledgerdrop/jobs
     expose: ["8000"]
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
@@ -75,6 +104,7 @@ services:
     restart: unless-stopped
   db:
     image: postgres:16-alpine
+    command: ["postgres", "-c", "log_error_verbosity=terse", "-c", "log_min_error_statement=panic", "-c", "log_parameter_max_length_on_error=0"]
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-ledgerdrop}
       POSTGRES_USER: ${POSTGRES_USER:-ledgerdrop}
@@ -115,6 +145,11 @@ services:
 volumes:
   postgres-data:
   redis-data:
-  job-data:
+  volatile-jobs:
+    driver: local
+    driver_opts:
+      type: tmpfs
+      device: tmpfs
+      o: uid=1000,gid=1000,mode=0700,size=1g,nosuid,nodev,noexec
   caddy-data:
   caddy-config:
