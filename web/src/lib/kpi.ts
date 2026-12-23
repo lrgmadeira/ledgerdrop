@@ -1,3 +1,4 @@
+import { alertLabels } from "./alerts";
 import type { Row } from "./csv";
 import { fixed, rate, dailyExpenses } from "./report";
 export type Health = {
@@ -86,20 +87,21 @@ export function kpi(
     alerts.push("AD_CAP");
   if (stops) alerts.push("CAC");
   if (missingSpend) alerts.push("AD_SPEND_MISSING");
+  const t = alertLabels();
   const text = [
-    "queue " + h.waiting + " waiting / " + h.active + " active",
-    "fail " + failures + "%",
-    "verified " + (h.paid ? verification + "%" : "n/a"),
-    "refunds " + moneyRefund + "% / credits " + credits + "%",
-    "disk " + h.disk + "%",
-    "net " + (incomplete ? "unknown" : "€" + fixed(net)),
-    "API " + (api === null || unpriced ? "unknown" : "€" + fixed(api)),
+    t.waiting + " " + h.waiting + " / " + t.active + " " + h.active,
+    t.failed + " " + failures + "%",
+    t.verified + " " + (h.paid ? verification + "%" : "—"),
+    t.refunds + " " + moneyRefund + "% / " + t.credits + " " + credits + "%",
+    t.disk + " " + h.disk + "%",
+    t.net + " " + (incomplete ? t.unknown : "€" + fixed(net)),
+    "API " + (api === null || unpriced ? t.unknown : "€" + fixed(api)),
     "CAC " +
       (!customers || missingSpend
-        ? "n/a"
+        ? "—"
         : "€" +
           fixed((ads + BigInt(Math.floor(customers / 2))) / BigInt(customers))),
-    "stop-loss " + stops,
+    t.stops + " " + stops,
   ].join(" · ");
   return { alerts, text, net: incomplete ? null : net };
 }

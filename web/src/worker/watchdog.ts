@@ -1,3 +1,4 @@
+import { alertLabels } from "@/lib/alerts";
 import { writeFile } from "node:fs/promises";
 import { dispatchIncident, incidents } from "@/lib/incidents";
 import { Client } from "pg";
@@ -150,13 +151,13 @@ export async function inspectDay(start: Date, digest: boolean) {
       );
     await notify(
       "digest:" + date,
-      "BancaGrid " + date + " UTC · " + status.text,
+      "SaldoDrop " + date + " UTC · " + status.text,
     );
   } else {
     for (const code of status.alerts)
       await notify(
         "alert:" + date + ":" + code,
-        "BancaGrid " + code + " · " + status.text,
+        `SaldoDrop · ${alertLabels().alert} · ${code} · ${status.text}`,
       );
   }
 }

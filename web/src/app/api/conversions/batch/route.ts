@@ -44,7 +44,7 @@ export async function POST(req: Request) {
     headers: {
       "Cache-Control": "private, no-store",
       "Content-Type": "application/zip",
-      "Content-Disposition": "attachment; filename=BancaGrid.zip",
+      "Content-Disposition": "attachment; filename=SaldoDrop.zip",
     },
   });
 }

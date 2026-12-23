@@ -12,7 +12,7 @@ export function waitForAttribution() {
 }
 export function measurementChoice() {
   try {
-    return localStorage.getItem("ld_measure");
+    return localStorage.getItem("sd_measure");
   } catch {
     return "no";
   }
@@ -68,7 +68,7 @@ export function Attribution({ locale }: { locale: Locale }) {
   }, [path, locale]);
   function decide(allow: boolean) {
     try {
-      localStorage.setItem("ld_measure", allow ? "yes" : "no");
+      localStorage.setItem("sd_measure", allow ? "yes" : "no");
     } catch {
       allow = false;
     }

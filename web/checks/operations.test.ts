@@ -1,3 +1,5 @@
+import { alertLabels } from "../src/lib/alerts";
+import { locales } from "../src/lib/locales";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { validateProduction } from "../scripts/check-prod-env";
@@ -68,6 +70,18 @@ test("stable first-party allocation and signed net per visitor", () => {
   assert.equal(perVisitor(-55n, 2n), "-0.2750");
   assert.equal(perVisitor(100n, 0n), "");
 });
+test("all alert locales are available and unsupported configuration is rejected", () => {
+  for (const locale of locales) {
+    assert.ok(alertLabels(locale).critical);
+    assert.deepEqual(
+      validateProduction({ ...fixture(), TELEGRAM_LOCALE: locale }),
+      [],
+    );
+  }
+  assert.ok(
+    validateProduction({ ...fixture(), TELEGRAM_LOCALE: "invalid" }).length,
+  );
+});
 test("privacy failures and unflagged critical errors bypass KPI thresholds", async () => {
   const sent: string[] = [];
   for (const metric of [
@@ -77,6 +91,7 @@ test("privacy failures and unflagged critical errors bypass KPI thresholds", asy
     "extraction_failed",
   ]) {
     await dispatchIncident("incident-id", metric, async (_key, message) => {
+      assert.match(message, /^SaldoDrop · /);
       sent.push(message);
     });
   }

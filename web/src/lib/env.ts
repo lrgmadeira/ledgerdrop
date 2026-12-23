@@ -12,11 +12,11 @@ const schema = z.object({
 });
 const source: Record<string, string | undefined> = { ...process.env };
 if (process.env.NEXT_PHASE === "phase-production-build") {
-  source.DATABASE_URL ??= "postgresql://build:build@127.0.0.1:5432/bancagrid";
+  source.DATABASE_URL ??= "postgresql://build:build@127.0.0.1:5432/saldodrop";
   source.REDIS_URL ??= "redis://127.0.0.1:6379/0";
   source.EXTRACTOR_URL ??= "http://127.0.0.1:8000";
   source.SESSION_SECRET ??=
-    "bancagrid-build-only-secret-000000000000000000000000";
+    "saldodrop-build-only-secret-000000000000000000000000";
 }
 export const env = schema.parse({
   DATABASE_URL: source.DATABASE_URL,

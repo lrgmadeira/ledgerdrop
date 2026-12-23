@@ -175,15 +175,28 @@ def score(
     return groups
 
 
+BENCHMARK_ALERT = {
+    "en": "Unflagged critical errors in benchmark",
+    "pt": "Erros críticos não assinalados na avaliação",
+    "es": "Errores críticos sin detectar en la evaluación",
+    "fr": "Erreurs critiques non signalées lors du test",
+    "de": "Nicht gemeldete kritische Fehler im Test",
+    "it": "Errori critici non segnalati nel test",
+    "nl": "Niet-gemelde kritieke fouten in de test",
+    "pl": "Niewykryte błędy krytyczne w teście",
+}
+
+
 def critical(count: int) -> None:
     token, chat = os.getenv("TELEGRAM_BOT_TOKEN"), os.getenv("TELEGRAM_CHAT_ID")
     if token and chat:
+        label = BENCHMARK_ALERT.get(os.getenv("TELEGRAM_LOCALE", "en"), BENCHMARK_ALERT["en"])
         try:
             response = httpx.post(
                 "https://api.telegram.org/bot" + token + "/sendMessage",
                 json={
                     "chat_id": chat,
-                    "text": f"BancaGrid CRITICAL · {count} unflagged benchmark errors",
+                    "text": f"SaldoDrop · {label} · {count}",
                 },
                 timeout=8,
             )

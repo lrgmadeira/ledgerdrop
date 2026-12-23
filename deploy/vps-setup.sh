@@ -9,16 +9,15 @@ if [[ -n ${SSH_CONNECTION:-} && ${SSH_CONNECTION##* } != 22 ]]; then
   exit 1
 fi
 ss -H -ltn 'sport = :22' | grep -q . || { echo "SSH must be listening on port 22" >&2; exit 1; }
-if [[ -f /var/backups/bancagrid/.shared-proxy || -n $(ss -H -ltnp 'sport = :443 or sport = :80' | grep -v docker-proxy) ]]; then
-  echo "Use shared-vps-setup.sh on a shared host" >&2
-  exit 1
-fi
-export DEBIAN_FRONTEND=noninteractive
-apt-get update
-apt-get install -y ca-certificates curl git ufw fail2ban unattended-upgrades age cron
-install -d -m 0755 /etc/apt/keyrings /opt/bancagrid
-install -d -m 0700 /var/backups/bancagrid
 source "$(dirname "$(realpath "$0")")/docker-install.sh"
+check_dedicated_host
+export DEBIAN_FRONTEND=noninteractive LC_ALL=C
+unset DOCKER_CONTEXT
+export DOCKER_HOST=unix:///var/run/docker.sock
+apt-get update
+apt-get install -y ca-certificates curl git openssl ufw fail2ban python3-systemd unattended-upgrades age cron
+install -d -m 0755 /etc/apt/keyrings /opt/saldodrop
+install -d -m 0700 /var/backups/saldodrop
 install_packages() { apt-get install -y "$@"; }
 install_docker
 # Never erase existing host rules or lock out an administrator.
@@ -33,7 +32,7 @@ ufw allow 443/udp
 ufw default deny incoming
 ufw default allow outgoing
 ufw --force enable
-cat >/etc/fail2ban/jail.d/bancagrid.local <<'EOF'
+cat >/etc/fail2ban/jail.d/saldodrop.local <<'EOF'
 [sshd]
 enabled = true
 backend = systemd
@@ -49,4 +48,7 @@ EOF
 systemctl enable --now docker cron fail2ban unattended-upgrades apt-daily.timer apt-daily-upgrade.timer
 systemctl restart fail2ban
 docker compose version
+docker buildx version
+systemctl is-active --quiet docker
+systemctl is-active --quiet fail2ban
 ufw status verbose

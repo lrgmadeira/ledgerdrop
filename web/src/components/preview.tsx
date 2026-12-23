@@ -112,7 +112,7 @@ export function JobPreview({
       const a = document.createElement("a");
       a.href = URL.createObjectURL(await res.blob());
       a.download =
-        "BancaGrid-" + format + (format === "xlsx" ? ".xlsx" : ".csv");
+        "SaldoDrop-" + format + (format === "xlsx" ? ".xlsx" : ".csv");
       a.click();
       setUnlocked(true);
       setPay(false);

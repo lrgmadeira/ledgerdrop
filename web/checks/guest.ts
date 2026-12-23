@@ -7,7 +7,7 @@ import { connection, conversionQueue } from "../src/lib/queue";
 import { access } from "node:fs/promises";
 import { basePath, jobDir } from "../src/lib/preview";
 
-assert.equal(process.env.BANCAGRID_CI, "1");
+assert.equal(process.env.SALDODROP_CI, "1");
 const url = "http://127.0.0.1:3000/api/conversions";
 const origin = process.env.APP_URL!;
 const site = new URL(url).origin;
@@ -32,11 +32,11 @@ for (const locale of ["en", "pt", "es", "de", "fr", "it", "nl", "pl"]) {
   const page = await fetch(site + "/" + locale);
   assert.equal(page.status, 200);
   const markup = await page.text();
-  assert.match(markup, /BancaGrid/);
-  assert.match(markup, /support@bancagrid\.com/);
-  assert.match(markup, /bancagrid\.svg/);
-  assert.ok(markup.includes("https://bancagrid.com/" + locale));
-  assert.doesNotMatch(markup, /ledgerdrop/i);
+  assert.match(markup, /SaldoDrop/);
+  assert.match(markup, /support@saldodrop\.com/);
+  assert.match(markup, /saldodrop\.svg/);
+  assert.ok(markup.includes("https://saldodrop.com/" + locale));
+  assert.doesNotMatch(markup, /ledgerdrop|bancagrid/i);
 }
 const icon = await fetch(site + "/favicon.ico");
 assert.match(icon.headers.get("content-type") ?? "", /image\/svg/);
@@ -46,7 +46,7 @@ const html = await landing.text();
 for (const marker of [
   "FAQPage",
   "SoftwareApplication",
-  "BancaGrid",
+  "SaldoDrop",
   "DATEV",
   "/en/convert/sparkasse",
   "/pt/banks",
@@ -55,7 +55,7 @@ for (const marker of [
 assert.equal((await fetch(site + "/en/convert/no-such-bank")).status, 404);
 const map = await (await fetch(site + "/sitemap.xml")).text();
 assert.match(map, /hreflang="pt"/);
-assert.ok(map.includes("https://bancagrid.com/pt"));
+assert.ok(map.includes("https://saldodrop.com/pt"));
 assert.doesNotMatch(map, /\/pl\/convert\/wise/);
 assert.match(map, /\/pt\/convert\/caixa-geral-de-depositos/);
 const excluded = await (await fetch(site + "/pt/convert/wise")).text();

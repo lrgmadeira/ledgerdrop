@@ -102,7 +102,7 @@ export function editorRows(
     return [];
   const [to, format, balance, first, second, convert, negatives] =
     assets[locale];
-  const Campaign = "bg-" + country.toLowerCase() + "-" + locale;
+  const Campaign = "sd-" + country.toLowerCase() + "-" + locale;
   const rows: Row[] = [
     {
       Campaign,

@@ -17,7 +17,9 @@ import { plans, planCode } from "./plans";
 
 // Webhooks can arrive after a rebrand, including renewals for existing subscriptions.
 function ourProduct(value?: string) {
-  return value === "bancagrid" || value === "ledgerdrop";
+  return (
+    value === "saldodrop" || value === "bancagrid" || value === "ledgerdrop"
+  );
 }
 
 function idOf(v: string | { id: string } | null | undefined) {

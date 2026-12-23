@@ -22,17 +22,17 @@ export async function generateMetadata({
   if (!isLocale(candidate)) return {};
   const copy = messages(candidate);
   return {
-    title: copy.title.replace("\n", " ") + " | BancaGrid",
+    title: copy.title.replace("\n", " ") + " | SaldoDrop",
     description: copy.intro,
     robots: rollout().robots(candidate),
     metadataBase: new URL(origin),
-    applicationName: "BancaGrid",
-    icons: { icon: { url: "/bancagrid.svg", type: "image/svg+xml" } },
+    applicationName: "SaldoDrop",
+    icons: { icon: { url: "/saldodrop.svg", type: "image/svg+xml" } },
     alternates: alternate(candidate, ""),
     openGraph: {
-      siteName: "BancaGrid",
+      siteName: "SaldoDrop",
       url: alternate(candidate, "").canonical,
-      title: copy.title.replace("\n", " ") + " | BancaGrid",
+      title: copy.title.replace("\n", " ") + " | SaldoDrop",
       description: copy.intro,
       locale: candidate,
     },
@@ -52,7 +52,7 @@ export default async function LocaleLayout({
       <body>
         <div className="site-content">
           <EntryPrice
-            cents={experiment((await cookies()).get("ld_price")?.value).cents}
+            cents={experiment((await cookies()).get("sd_price")?.value).cents}
           >
             {children}
           </EntryPrice>
@@ -62,9 +62,9 @@ export default async function LocaleLayout({
             </Link>
             <a
               className="ml-4 text-sm underline"
-              href="mailto:support@bancagrid.com"
+              href="mailto:support@saldodrop.com"
             >
-              support@bancagrid.com
+              support@saldodrop.com
             </a>
             <Help locale={locale} />
           </footer>

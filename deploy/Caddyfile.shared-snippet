@@ -1,8 +1,8 @@
-www.bancagrid.com {
-	redir https://bancagrid.com{uri} permanent
+www.saldodrop.com {
+	redir https://saldodrop.com{uri} permanent
 }
 
-bancagrid.com {
+saldodrop.com {
 	encode zstd gzip
 	@internal path /api/internal/*
 	respond @internal 404

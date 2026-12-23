@@ -52,13 +52,13 @@ services:
     cpus: 2
     mem_limit: 2g
     environment:
-      BUDGET_DB: /var/lib/bancagrid/budget/usage.sqlite
+      BUDGET_DB: /var/lib/saldodrop/budget/usage.sqlite
       DAILY_API_SPEND_CAP_EUR: ${DAILY_API_SPEND_CAP_EUR}
       USD_TO_EUR: ${USD_TO_EUR}
       LLM_PRICING_NANO_USD: ${LLM_PRICING_NANO_USD:-}
       MODEL_CONTEXT_LIMIT: ${MODEL_CONTEXT_LIMIT:-128000}
     volumes:
-      - api-budget:/var/lib/bancagrid/budget
+      - api-budget:/var/lib/saldodrop/budget
   db:
     cpus: 1
     mem_limit: 1g

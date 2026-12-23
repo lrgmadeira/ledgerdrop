@@ -3,7 +3,7 @@ set -Eeuo pipefail
 cd "$(dirname "$(realpath "$0")")/.."
 # shellcheck source=deploy/common.sh
 source deploy/common.sh
-exec 9>/run/lock/bancagrid-deploy
+exec 9>/run/lock/saldodrop-deploy
 flock -w 1800 9
 recipient=$(sed -n 's/^BACKUP_AGE_RECIPIENT=//p' .env.production)
 [[ $recipient =~ ^age1[023456789acdefghjklmnpqrstuvwxyz]{58}$ ]] || exit 1

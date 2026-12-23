@@ -15,8 +15,8 @@ def main() -> None:
     expected = {"preflight", "web", "worker", "watchdog", "db", "redis", "extractor"}
     require(set(services) == expected, "unexpected services or active Caddy")
     release = services["web"]["image"].split(":")[-1]
-    require(services["web"]["image"] == f"bancagrid-web:{release}", "unexpected web image")
-    require(services["extractor"]["image"] == f"bancagrid-extractor:{release}", "unexpected extractor image")
+    require(services["web"]["image"] == f"saldodrop-web:{release}", "unexpected web image")
+    require(services["extractor"]["image"] == f"saldodrop-extractor:{release}", "unexpected extractor image")
     for role in ("worker", "watchdog"):
         require(services[role]["image"] == services["web"]["image"], "release mismatch")
     memory = 0
@@ -45,7 +45,7 @@ def main() -> None:
         )
         env = service["environment"]
         require(
-            env.get("APP_URL") == env.get("NEXT_PUBLIC_APP_URL") == "https://bancagrid.com",
+            env.get("APP_URL") == env.get("NEXT_PUBLIC_APP_URL") == "https://saldodrop.com",
             "incorrect public origin",
         )
         require(env.get("UPLOAD_BODY_LIMIT") == "20000000", "upload cap mismatch")

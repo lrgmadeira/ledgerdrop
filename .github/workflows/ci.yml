@@ -1,4 +1,4 @@
-name: BancaGrid CI
+name: SaldoDrop CI
 on: [push, pull_request]
 permissions:
   contents: read
@@ -38,7 +38,11 @@ jobs:
       - run: python -m mypy app scripts tests
       - run: python -m pytest -q
   containers:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [dedicated, shared]
     env:
       OPENAI_API_KEY: offline-ci
       EXTRACTOR_SECRET: ci-only-00000000000000000000000000000
@@ -57,20 +61,49 @@ jobs:
           echo 'COMPOSE_ENV_FILES=.env.production' >> "$GITHUB_ENV"
       - run: docker compose --env-file .env.production config --quiet
       - run: docker compose --env-file .env.production run --rm --no-deps caddy caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+      - name: Configure an isolated certificate authority for the dedicated test
+        if: matrix.mode == 'dedicated'
+        run: |
+          # Validate the production file above, then replace only the issuer in this ephemeral runner.
+          sed -i '/acme_ca/c\  local_certs\n  skip_install_trust' Caddyfile
+          grep -q 'local_certs' Caddyfile
+          docker compose --env-file .env.production config --format json | python3 -c '
+          import json, sys
+          services = json.load(sys.stdin)["services"]
+          assert [k for k, s in services.items() if s.get("ports")] == ["caddy"]
+          assert {(str(p["published"]), p["protocol"]) for p in services["caddy"]["ports"]} == {("80","tcp"), ("443","tcp"), ("443","udp")}
+          assert services["caddy"]["environment"]["DOMAIN"] == "saldodrop.com"'
       - name: Validate the host Caddy snippet without network access
+        if: matrix.mode == 'shared'
         run: |
           docker run --rm --network none -v "$PWD/deploy/Caddyfile.shared-snippet:/etc/caddy/Caddyfile:ro" caddy:2-alpine caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
           echo 'COMPOSE_FILE=docker-compose.yml:docker-compose.prod.yml:deploy/docker-compose.shared-vps.yml' >> "$GITHUB_ENV"
-          echo "BANCAGRID_RELEASE=$GITHUB_SHA" >> "$GITHUB_ENV"
+          echo "SALDODROP_RELEASE=$GITHUB_SHA" >> "$GITHUB_ENV"
       - name: Check shared service isolation, port bindings and total limits
+        if: matrix.mode == 'shared'
         run: |
           docker compose --env-file .env.production config --quiet
           docker compose --env-file .env.production config --format json | python3 deploy/check-shared.py
-          docker compose --env-file .env.production config --images | grep -Fx "bancagrid-web:$GITHUB_SHA"
+          docker compose --env-file .env.production config --images | grep -Fx "saldodrop-web:$GITHUB_SHA"
           docker compose --env-file .env.production --profile '*' config --format json | python3 -c 'import json,sys; assert not json.load(sys.stdin)["services"]["caddy"].get("ports")'
       - run: docker compose --env-file .env.production build web extractor
       - run: docker compose --env-file .env.production up --no-build --wait --wait-timeout 300 web
-      - run: curl --fail --silent --show-error http://127.0.0.1:3001/api/health
+      - if: matrix.mode == 'shared'
+        run: curl --fail --silent --show-error http://127.0.0.1:3001/api/health
+      - name: Verify the dedicated proxy, TLS, redirects and health endpoint on loopback
+        if: matrix.mode == 'dedicated'
+        run: |
+          dc=(docker compose --env-file .env.production)
+          "${dc[@]}" up --no-build --wait --wait-timeout 180 caddy
+          "${dc[@]}" exec -T caddy caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile
+          "${dc[@]}" exec -T caddy cat /data/caddy/pki/authorities/local/root.crt > "$RUNNER_TEMP/ca.crt"
+          probe=(curl --noproxy '*' -fsS --cacert "$RUNNER_TEMP/ca.crt" --resolve saldodrop.com:443:127.0.0.1 --resolve saldodrop.com:80:127.0.0.1 --resolve www.saldodrop.com:443:127.0.0.1)
+          "${probe[@]}" https://saldodrop.com/api/health | python3 -c 'import json,sys; assert json.load(sys.stdin)["status"]=="ok"'
+          for url in http://saldodrop.com/pt https://www.saldodrop.com/pt; do
+            test "$("${probe[@]}" -o /dev/null -w '%{redirect_url}' "$url")" = https://saldodrop.com/pt
+          done
+          "${probe[@]}" -D "$RUNNER_TEMP/headers" -o /dev/null https://saldodrop.com/en
+          grep -qi '^strict-transport-security:' "$RUNNER_TEMP/headers"
       - name: Verify non-root budget reservation on the production volume
         run: |
           docker compose --env-file .env.production exec -T extractor python - <<'PY'
@@ -80,7 +113,7 @@ jobs:
           reservation = Reservation(os.environ["TEXT_MODEL"])
           reservation.change(-reservation.reserved)
           PY
-      - run: docker compose --env-file .env.production exec -T -e BANCAGRID_CI=1 web node --import tsx checks/guest.ts
+      - run: docker compose --env-file .env.production exec -T -e SALDODROP_CI=1 web node --import tsx checks/guest.ts
       - run: docker compose --env-file .env.production up --no-build --wait --wait-timeout 300 worker watchdog
       - run: docker compose --env-file .env.production exec -T watchdog node --import tsx src/worker/watchdog.ts --check
       - if: always()

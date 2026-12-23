@@ -1,3 +1,4 @@
+import { alertLabels } from "./alerts";
 // The watchdog receives only a server-generated event ID, never a document or error.
 export const incidents = [
   "unflagged_critical_error",
@@ -14,6 +15,6 @@ export async function dispatchIncident(
   if (!incidents.some((code) => code === metric)) return;
   await notify(
     "incident:" + id,
-    "BancaGrid · CRITICAL · " + metric.toUpperCase(),
+    `SaldoDrop · ${alertLabels().critical} · ${metric.toUpperCase()}`,
   );
 }

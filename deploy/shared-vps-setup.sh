@@ -21,11 +21,11 @@ install_packages() {
   fi
   apt-get -y "${options[@]}" install "$@"
 }
-for path in /opt/bancagrid /var/backups/bancagrid; do
+for path in /opt/saldodrop /var/backups/saldodrop; do
   [[ ! -L $path ]] || { echo "Unexpected symlink" >&2; exit 1; }
   [[ -d $path ]] || install -d -m 0700 "$path"
 done
-touch /var/backups/bancagrid/.shared-proxy
+touch /var/backups/saldodrop/.shared-proxy
 if ! docker compose version >/dev/null 2>&1 || ! command -v age >/dev/null || ! command -v curl >/dev/null; then
   apt-get update
   install_packages ca-certificates curl age
@@ -35,7 +35,7 @@ verify_docker
 
 # Optional, non-persistent host swap. Use only on encrypted storage.
 if [[ ${1:-} == --with-swap && $(awk '/^SwapTotal:/ {print $2}' /proc/meminfo) == 0 ]]; then
-  swap=/bancagrid.swap
+  swap=/saldodrop.swap
   [[ ! -e $swap && ! -L $swap ]] || { echo "Swap path already exists. Review it manually." >&2; exit 1; }
   [[ $(df -Pk / | awk 'NR==2 {print $4}') -gt 4194304 ]] || { echo "Insufficient disk space" >&2; exit 1; }
   umask 077
@@ -44,4 +44,4 @@ if [[ ${1:-} == --with-swap && $(awk '/^SwapTotal:/ {print $2}' /proc/meminfo) =
   mkswap "$swap"
   swapon "$swap"
 fi
-echo "BancaGrid shared host prerequisites verified"
+echo "SaldoDrop shared host prerequisites verified"

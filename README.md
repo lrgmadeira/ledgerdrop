@@ -1,10 +1,12 @@
-# BancaGrid
+# SaldoDrop
 
-[https://bancagrid.com](https://bancagrid.com) · [support@bancagrid.com](mailto:support@bancagrid.com)
+[https://saldodrop.com](https://saldodrop.com) · [support@saldodrop.com](mailto:support@saldodrop.com)
+
+Start with the [dedicated Ubuntu 24.04 guide](DEPLOY.md#dedicated-ubuntu-2404) for `saldodrop.com` and `www.saldodrop.com`.
 
 **Sharing a VPS with a host proxy?** Follow the [shared deployment guide](DEPLOY.md#shared-ubuntu-2404-host-with-timi-hq). Use the shared overlay and prebuilt images. The default stack publishes ports 80 and 443 and is for dedicated hosts only.
 
-BancaGrid processes bank statement PDFs in a private guest session. Guest uploads are limited to three PDFs per IP in a rolling 24-hour window. A batch counts once per PDF. Signed-in accounts can upload up to ten documents at once. The preview extracts page one only and shows up to five rows with the total PDF page count. The first successful unlock costs one credit per PDF page. Further downloads of that job in any supported format are included until expiry.
+SaldoDrop processes bank statement PDFs in a private guest session. Guest uploads are limited to three PDFs per IP in a rolling 24-hour window. A batch counts once per PDF. Signed-in accounts can upload up to ten documents at once. The preview extracts page one only and shows up to five rows with the total PDF page count. The first successful unlock costs one credit per PDF page. Further downloads of that job in any supported format are included until expiry.
 
 See [DEPLOY.md](DEPLOY.md) for production VPS setup, encrypted backups, the benchmark gate and price experiments. For local secret and document checks enable `git config core.hooksPath .githooks` on a trusted checkout. CI also scans the index for prohibited paths and common credential formats. Enable GitHub push protection and review staged changes because patterns cannot identify every secret.
 
@@ -64,7 +66,7 @@ Bounds are UTC and the end date is exclusive. Omit dates for all history through
 Optional expense input is a JSON array with one record per country, bank slug and campaign. Use empty strings for missing dimensions. Include refunds net of recovered tax and include expense-only groups.
 
 ```json
-[{"country":"PT","bank":"caixa-geral-de-depositos","campaign":"bg-pt-pt","adSpendCents":1200,"stripeFeesCents":93,"refundCents":0,"otherCents":50}]
+[{"country":"PT","bank":"caixa-geral-de-depositos","campaign":"sd-pt-pt","adSpendCents":1200,"stripeFeesCents":93,"refundCents":0,"otherCents":50}]
 ```
 
 Net contribution is gross receipts minus VAT, fees, model costs, net refunds and ad spend. net_eur additionally deducts other costs. Explicit stripeFeesCents and refundCents override estimates and webhook amounts. Defaults are estimates of 150 basis points plus 25 cents per transaction. Adjust STRIPE_FEE_BPS and STRIPE_FEE_FIXED_CENTS for your contract. Successful refunds are prorated net of original tax. Wallet credit refunds only affect operational KPIs. Missing CPC spend, model prices, required FX or tax data leave the result incomplete. Reconcile against provider invoices for credits, discounts or requests that never returned usage. LLM_PRICING_NANO_USD overrides rates by exact response model name using [uncached input, cached input, output] in billionths of a dollar per token. For example, `{"gpt-4o-mini":[150,75,600]}`. Update rates before changing models. Unknown models are flagged.
@@ -74,7 +76,7 @@ Net contribution is gross receipts minus VAT, fees, model costs, net refunds and
 Set USD_TO_EUR, DAILY_API_SPEND_CAP_EUR (default 10) and REFUND_ALERT_PERCENT (default 5). Supply actual spend via the AD_SPEND_JSON environment variable shared by the report shell and the watchdog. The CLI also accepts the array directly with --spend. Include explicit zero spend on paid campaigns when appropriate. For example
 
 ```sh
-AD_SPEND_JSON='[{"date":"2026-03-01","country":"PT","bank":"revolut","campaign":"bg-pt-pt","adSpendCents":1200}]'
+AD_SPEND_JSON='[{"date":"2026-03-01","country":"PT","bank":"revolut","campaign":"sd-pt-pt","adSpendCents":1200}]'
 ```
 
 Recreate the watchdog to load changed environment values. The separate Compose service samples every minute. It compares spend per first-time customer against contribution per first-time customer, flags spend without acquisitions, and reports missing cost data. It checks queue availability and backlog, disk and temporary volume use, paid verification rate, failures above 5%, payment and credit refund spikes and daily API spend. CAC warnings require both CAC_MIN_CLICKS and CAC_MIN_SPEND_EUR. The production extractor enforces a separate daily API budget. The pilot Ads exporter blocks new exports at the reported total cap. Active campaign budgets must be enforced at the provider. Critical accuracy, purge and privacy incidents trigger individual notifications. Configure TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID for aggregate notifications, once per alert category per UTC day and one digest for the previous UTC day. Without both settings no message is sent. No statement, email, job ID or click data goes to Telegram. Host or database outages require external monitoring.

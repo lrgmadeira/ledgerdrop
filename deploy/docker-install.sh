@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Ubuntu only. Call after apt-get update and installation of curl and CA certificates.
 install_docker() {
-  local packages=() key=/etc/apt/keyrings/bancagrid-docker.asc
+  local packages=() key=/etc/apt/keyrings/saldodrop-docker.asc
   if ! command -v docker >/dev/null; then
     packages=(docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin)
   elif ! docker compose version >/dev/null 2>&1; then
@@ -18,7 +18,7 @@ install_docker() {
       install -d -m 0755 /etc/apt/keyrings
       curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o "$key"
       chmod 0644 "$key"
-      cat >/etc/apt/sources.list.d/bancagrid-docker.sources <<EOF
+      cat >/etc/apt/sources.list.d/saldodrop-docker.sources <<EOF
 Types: deb
 URIs: https://download.docker.com/linux/ubuntu
 Suites: $VERSION_CODENAME
@@ -40,4 +40,15 @@ verify_docker() {
   [[ $(printf '%s\n' 2.24.4 "${compose_version#v}" | sort -V | head -1) == 2.24.4 ]] || {
     echo "Docker Compose 2.24.4 or newer is required" >&2; return 1
   }
+}
+# Detect an existing proxy before making changes. Docker may already own the
+# ports on repeat deployments of the same dedicated stack.
+check_dedicated_host() {
+  local listeners
+  listeners=$(ss -H -ltunp '( sport = :443 or sport = :80 )')
+  if [[ -e /var/backups/saldodrop/.shared-proxy || -e /var/backups/bancagrid/.shared-proxy ]] ||
+    grep -vE 'docker-proxy|^$' <<<"$listeners" >/dev/null; then
+    echo "Host proxy detected. Dedicated setup is unsafe here." >&2
+    return 1
+  fi
 }

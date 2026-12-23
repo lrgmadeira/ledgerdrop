@@ -31,7 +31,7 @@ export async function POST(req: NextRequest) {
   if (!code.success || !isLocale(locale))
     return new Response(null, { status: 400 });
   const plan = plans[code.data];
-  const offer = experiment(req.cookies.get("ld_price")?.value);
+  const offer = experiment(req.cookies.get("sd_price")?.value);
   const quotedCents = code.data === "PACK_50" ? offer.cents : plan.cents;
   if (
     code.data === "PACK_50" &&
@@ -87,7 +87,7 @@ export async function POST(req: NextRequest) {
     const price = priceFor(code.data, offer.variant);
     validatePrice(await client.prices.retrieve(price), code.data, quotedCents);
     const metadata = {
-      product: "bancagrid",
+      product: "saldodrop",
       conversion_job_id: jobId,
       guest_session_id: guest.id,
       plan_code: code.data,

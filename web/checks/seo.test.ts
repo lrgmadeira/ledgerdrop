@@ -28,7 +28,7 @@ test("all locales describe conversion, retention and both consent choices", () =
     assert.match(home.notice, /30/);
     assert.doesNotMatch(home.notice, /VPS/i);
     assert.match(card.host, /VPS/i);
-    assert.match(card.converter, /BancaGrid/);
+    assert.match(card.converter, /SaldoDrop/);
     assert.ok(card.secure && consent.allow && consent.decline);
     assert.notEqual(consent.allow, consent.decline);
     assert.notEqual(home.upload, consent.action);

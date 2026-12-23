@@ -139,6 +139,12 @@ export function validateProduction(env: Settings) {
     } catch {}
     check("SMTP_URL", valid, "use authenticated SMTP with TLS");
   }
+  if (get("TELEGRAM_LOCALE"))
+    required(
+      "TELEGRAM_LOCALE",
+      /^(en|pt|es|fr|de|it|nl|pl)$/,
+      "use a supported alert language",
+    );
   if (get("TELEGRAM_CHAT_ID") || get("TELEGRAM_BOT_TOKEN")) {
     required(
       "TELEGRAM_CHAT_ID",

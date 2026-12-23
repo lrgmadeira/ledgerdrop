@@ -11,7 +11,7 @@ RUN pnpm build
 
 FROM node:24-bookworm-slim
 WORKDIR /app
-RUN mkdir -p /var/lib/bancagrid/jobs && chown node:node /var/lib/bancagrid/jobs && chmod 700 /var/lib/bancagrid/jobs
+RUN mkdir -p /var/lib/saldodrop/jobs && chown node:node /var/lib/saldodrop/jobs && chmod 700 /var/lib/saldodrop/jobs
 COPY --from=build --chown=node:node /app ./
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1
 USER node

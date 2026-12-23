@@ -35,12 +35,12 @@ export async function generateMetadata(props: Props) {
   const { bank, locale, title, description, alternates } = await resolve(props);
   return {
     robots: rollout().robots(locale, bank.slug),
-    title: title + " | BancaGrid",
+    title: title + " | SaldoDrop",
     description,
     alternates,
     openGraph: {
-      siteName: "BancaGrid",
-      title: title + " | BancaGrid",
+      siteName: "SaldoDrop",
+      title: title + " | SaldoDrop",
       description,
       url: alternates.canonical,
     },
@@ -65,7 +65,7 @@ export default async function Converter(props: Props) {
       },
       {
         "@type": "SoftwareApplication",
-        name: "BancaGrid",
+        name: "SaldoDrop",
         url: alternates.canonical,
         description,
         applicationCategory: "FinanceApplication",

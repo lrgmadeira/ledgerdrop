@@ -1,1 +1,1 @@
-"""BancaGrid document extraction service."""
+"""SaldoDrop document extraction service."""

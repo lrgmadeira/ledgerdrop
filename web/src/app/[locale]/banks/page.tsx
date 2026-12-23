@@ -15,11 +15,11 @@ export async function generateMetadata({ params }: Props) {
   if (!isLocale(locale)) notFound();
   return {
     robots: rollout().robots(locale),
-    title: copy[locale].directory + " | BancaGrid",
+    title: copy[locale].directory + " | SaldoDrop",
     alternates: alternate(locale, "/banks"),
     openGraph: {
-      title: copy[locale].directory + " | BancaGrid",
-      siteName: "BancaGrid",
+      title: copy[locale].directory + " | SaldoDrop",
+      siteName: "SaldoDrop",
       url: alternate(locale, "/banks").canonical,
     },
   };

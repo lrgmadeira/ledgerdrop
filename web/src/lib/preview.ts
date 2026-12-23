@@ -56,7 +56,7 @@ export const previewSchema = z
           (!v.preview_only || v.page_count === 1))),
   );
 export type Preview = z.infer<typeof previewSchema>;
-export const storage = "/var/lib/bancagrid/jobs";
+export const storage = "/var/lib/saldodrop/jobs";
 export function suffix(format: (typeof formats)[number]): string {
   return format === "xlsx" || format === "csv"
     ? "." + format

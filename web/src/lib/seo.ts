@@ -1,7 +1,7 @@
 import { type Locale } from "./locales";
 import { rollout } from "./pilot";
 export const origin = new URL(
-  process.env.NEXT_PUBLIC_APP_URL || "https://bancagrid.com",
+  process.env.NEXT_PUBLIC_APP_URL || "https://saldodrop.com",
 ).origin;
 export function alternate(locale: Locale, path: string, policy = rollout()) {
   const locales = policy.languages;

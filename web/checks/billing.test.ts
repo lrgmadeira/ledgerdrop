@@ -1,3 +1,4 @@
+import { locales } from "../src/lib/locales";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID, randomInt } from "node:crypto";
@@ -87,7 +88,7 @@ test("Stripe billing and passwordless authentication", async (t) => {
         locale: "pt",
         utm_source: "google",
         utm_medium: "cpc",
-        utm_campaign: "bg-pt-pt",
+        utm_campaign: "sd-pt-pt",
         utm_term: "extrato pdf",
         landing_bank_slug: "caixa-geral-de-depositos",
         gclid: "click123",
@@ -129,7 +130,7 @@ test("Stripe billing and passwordless authentication", async (t) => {
     total_details: { amount_tax: 207 },
     currency: "eur",
     metadata: {
-      product: "bancagrid",
+      product: "saldodrop",
       conversion_job_id: job,
       guest_session_id: guest,
       plan_code: "PACK_50",
@@ -226,7 +227,7 @@ test("Stripe billing and passwordless authentication", async (t) => {
           {
             country: "PT",
             bank: "caixa-geral-de-depositos",
-            campaign: "bg-pt-pt",
+            campaign: "sd-pt-pt",
             adSpendCents: 100,
             stripeFeesCents: 40,
             refundCents: 0,
@@ -248,7 +249,7 @@ test("Stripe billing and passwordless authentication", async (t) => {
           {
             country: "PT",
             bank: "caixa-geral-de-depositos",
-            campaign: "bg-pt-pt",
+            campaign: "sd-pt-pt",
             adSpendCents: 100,
             stripeFeesCents: 40,
           },
@@ -288,7 +289,7 @@ test("Stripe billing and passwordless authentication", async (t) => {
             {
               country: "PT",
               bank: "caixa-geral-de-depositos",
-              campaign: "bg-pt-pt",
+              campaign: "sd-pt-pt",
               adSpendCents: 100,
             },
           ],
@@ -414,6 +415,18 @@ test("Stripe billing and passwordless authentication", async (t) => {
     },
   );
   await t.test(
+    "all localized sign-in emails use the new brand and sender",
+    async () => {
+      for (const locale of locales) {
+        const delivery = await sendLink(email, locale, "synthetic");
+        assert.equal(delivery?.from, "SaldoDrop <noreply@saldodrop.com>");
+        assert.match(delivery?.subject ?? "", /^SaldoDrop · /);
+        assert.match(delivery?.text ?? "", /SaldoDrop/);
+        assert.ok(delivery?.text.endsWith("/" + locale + "/login#synthetic"));
+      }
+    },
+  );
+  await t.test(
     "expired and reused login tokens never create sessions",
     async () => {
       const old = await issueLink(email, new Date(Date.now() - 1000000));
@@ -422,9 +435,9 @@ test("Stripe billing and passwordless authentication", async (t) => {
       const fresh = await issueLink(email);
       assert.ok(fresh);
       const mail = await sendLink(email, "pt", fresh);
-      assert.equal(mail?.subject, "BancaGrid · Iniciar sessão");
-      assert.match(mail?.from ?? "", /^BancaGrid </);
-      assert.match(mail?.text ?? "", /BancaGrid.*15 minutos/);
+      assert.equal(mail?.subject, "SaldoDrop · Iniciar sessão");
+      assert.match(mail?.from ?? "", /^SaldoDrop </);
+      assert.match(mail?.text ?? "", /SaldoDrop.*15 minutos/);
       assert.ok(mail?.text.endsWith("/pt/login#" + fresh));
       assert.ok(await consumeLink(fresh));
       assert.equal(await consumeLink(fresh), undefined);

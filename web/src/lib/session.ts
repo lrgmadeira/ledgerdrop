@@ -15,7 +15,7 @@ export const digest = (token: string) =>
   createHash("sha256").update(token).digest("hex");
 export const randomToken = () => randomBytes(32).toString("hex");
 export async function currentGuest() {
-  const token = (await cookies()).get("ld_guest")?.value;
+  const token = (await cookies()).get("sd_guest")?.value;
   if (!token || !/^[a-f0-9]{64}$/.test(token)) return;
   const [session] = await db
     .select({ id: guestSessions.id, userId: guestSessions.userId })
@@ -29,7 +29,7 @@ export async function currentGuest() {
   return session;
 }
 export async function setSession(token: string, expires: Date) {
-  (await cookies()).set("ld_guest", token, {
+  (await cookies()).set("sd_guest", token, {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax",
@@ -55,7 +55,7 @@ export async function ensureGuest() {
   return session;
 }
 export async function apiUser(auth: string) {
-  if (!/^Bearer (?:bg|ld)_[a-f0-9]{64}$/.test(auth)) return;
+  if (!/^Bearer (?:sd|bg|ld)_[a-f0-9]{64}$/.test(auth)) return;
   const [user] = await db
     .select({ id: users.id })
     .from(users)

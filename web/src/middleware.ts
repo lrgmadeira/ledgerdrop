@@ -6,15 +6,15 @@ export function middleware(request: NextRequest): NextResponse {
   if (isLocale(first)) {
     if (
       process.env.PRICE_EXPERIMENT_ENABLED !== "true" ||
-      /^[a-f0-9]{32}$/.test(request.cookies.get("ld_price")?.value ?? "")
+      /^[a-f0-9]{32}$/.test(request.cookies.get("sd_price")?.value ?? "")
     )
       return NextResponse.next();
     const seed = crypto.randomUUID().replaceAll("-", "");
-    request.cookies.set("ld_price", seed);
+    request.cookies.set("sd_price", seed);
     const response = NextResponse.next({
       request: { headers: request.headers },
     });
-    response.cookies.set("ld_price", seed, {
+    response.cookies.set("sd_price", seed, {
       httpOnly: true,
       sameSite: "lax",
       secure: process.env.NODE_ENV === "production",
@@ -43,6 +43,6 @@ export function middleware(request: NextRequest): NextResponse {
 }
 export const config = {
   matcher: [
-    "/((?!api|_next/static|_next/image|favicon.ico|bancagrid.svg|robots.txt|sitemap.xml).*)",
+    "/((?!api|_next/static|_next/image|favicon.ico|saldodrop.svg|robots.txt|sitemap.xml).*)",
   ],
 };

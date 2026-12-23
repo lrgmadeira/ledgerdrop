@@ -1,6 +1,6 @@
 # Apply after docker-compose.yml and docker-compose.prod.yml.
 # All seven services together, including preflight: 2976 MiB and 1.45 vCPUs.
-x-web-image: &web-image bancagrid-web:${BANCAGRID_RELEASE:-local}
+x-web-image: &web-image saldodrop-web:${SALDODROP_RELEASE:-local}
 x-logs: &logs
   driver: local
   options: { max-size: "10m", max-file: "3" }
@@ -38,7 +38,7 @@ services:
     memswap_limit: 192m
     logging: *logs
   extractor:
-    image: bancagrid-extractor:${BANCAGRID_RELEASE:-local}
+    image: saldodrop-extractor:${SALDODROP_RELEASE:-local}
     cpus: 0.60
     mem_limit: 1152m
     memswap_limit: 1152m

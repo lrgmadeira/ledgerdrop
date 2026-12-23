@@ -1,14 +1,14 @@
-name: bancagrid
+name: saldodrop
 services:
   web:
-    image: bancagrid-web:local
+    image: saldodrop-web:local
     tmpfs:
       - /tmp:mode=1777,size=256m
     command: ["sh", "-c", "node_modules/.bin/tsx src/db/migrate.ts && exec node server.js"]
     build:
       context: ./web
       args:
-        NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-https://bancagrid.com}
+        NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-https://saldodrop.com}
     environment: &web-env
       NODE_ENV: production
       PILOT_MODE: ${PILOT_MODE:-true}
@@ -18,8 +18,8 @@ services:
       REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
       EXTRACTOR_URL: ${EXTRACTOR_URL:-http://extractor:8000}
       SESSION_SECRET: ${SESSION_SECRET:?Set SESSION_SECRET in .env}
-      APP_URL: ${APP_URL:-https://bancagrid.com}
-      NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-https://bancagrid.com}
+      APP_URL: ${APP_URL:-https://saldodrop.com}
+      NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-https://saldodrop.com}
       UPLOAD_MAX_BYTES: ${UPLOAD_MAX_BYTES:-20971520}
       LLM_PRICING_NANO_USD: ${LLM_PRICING_NANO_USD:-}
       STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
@@ -39,7 +39,7 @@ services:
       redis: { condition: service_healthy }
       extractor: { condition: service_healthy }
     volumes:
-      - volatile-jobs:/var/lib/bancagrid/jobs
+      - volatile-jobs:/var/lib/saldodrop/jobs
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
       interval: 30s
@@ -47,7 +47,7 @@ services:
       retries: 3
     restart: unless-stopped
   worker:
-    image: bancagrid-web:local
+    image: saldodrop-web:local
     command: ["node_modules/.bin/tsx", "src/worker/index.ts"]
     depends_on:
       web: { condition: service_healthy }
@@ -59,10 +59,10 @@ services:
       STRIPE_SECRET_KEY: ""
       STRIPE_WEBHOOK_SECRET: ""
     volumes:
-      - volatile-jobs:/var/lib/bancagrid/jobs
+      - volatile-jobs:/var/lib/saldodrop/jobs
     restart: unless-stopped
   watchdog:
-    image: bancagrid-web:local
+    image: saldodrop-web:local
     command: ["node_modules/.bin/tsx", "src/worker/watchdog.ts"]
     depends_on:
       web: { condition: service_healthy }
@@ -81,13 +81,14 @@ services:
       CAC_MIN_SPEND_EUR: ${CAC_MIN_SPEND_EUR:-50}
       REFUND_ALERT_PERCENT: ${REFUND_ALERT_PERCENT:-5}
       TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_LOCALE: ${TELEGRAM_LOCALE:-en}
       TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
       AD_SPEND_JSON: ${AD_SPEND_JSON:-[]}
     volumes:
-      - volatile-jobs:/var/lib/bancagrid/jobs:ro
+      - volatile-jobs:/var/lib/saldodrop/jobs:ro
     restart: unless-stopped
   extractor:
-    image: bancagrid-extractor:local
+    image: saldodrop-extractor:local
     mem_limit: 2g
     tmpfs:
       - /tmp:mode=1777,size=256m
@@ -98,10 +99,10 @@ services:
       TEXT_MODEL: ${TEXT_MODEL:-gpt-4o-mini}
       VISION_MODEL: ${VISION_MODEL:-gpt-4o-mini}
       PDF_MAX_PAGES: ${PDF_MAX_PAGES:-30}
-      JOB_DATA_DIR: /var/lib/bancagrid/jobs
+      JOB_DATA_DIR: /var/lib/saldodrop/jobs
       UPLOAD_MAX_BYTES: ${UPLOAD_MAX_BYTES:-20971520}
     volumes:
-      - volatile-jobs:/var/lib/bancagrid/jobs
+      - volatile-jobs:/var/lib/saldodrop/jobs
     expose: ["8000"]
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
@@ -113,8 +114,8 @@ services:
     image: postgres:16-alpine
     command: ["postgres", "-c", "log_error_verbosity=terse", "-c", "log_min_error_statement=panic", "-c", "log_parameter_max_length_on_error=0"]
     environment:
-      POSTGRES_DB: ${POSTGRES_DB:-bancagrid}
-      POSTGRES_USER: ${POSTGRES_USER:-bancagrid}
+      POSTGRES_DB: ${POSTGRES_DB:-saldodrop}
+      POSTGRES_USER: ${POSTGRES_USER:-saldodrop}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
     volumes:
       - postgres-data:/var/lib/postgresql/data
@@ -139,8 +140,10 @@ services:
     restart: unless-stopped
   caddy:
     image: caddy:2-alpine
+    labels:
+      com.saldodrop.caddy-revision: ${CADDY_REVISION:-local}
     environment:
-      DOMAIN: ${DOMAIN:-bancagrid.com}
+      DOMAIN: ${DOMAIN:-saldodrop.com}
     ports: ["80:80", "443:443", "443:443/udp"]
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro

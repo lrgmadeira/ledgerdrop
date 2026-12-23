@@ -1,7 +1,11 @@
 {
  acme_ca https://acme-v02.api.letsencrypt.org/directory
 }
-{$DOMAIN:bancagrid.com} {
+www.{$DOMAIN:saldodrop.com} {
+	redir https://{$DOMAIN:saldodrop.com}{uri} permanent
+}
+
+{$DOMAIN:saldodrop.com} {
 	encode zstd gzip
 	@internal path /api/internal/*
 	respond @internal 404

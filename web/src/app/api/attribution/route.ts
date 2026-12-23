@@ -25,7 +25,7 @@ export async function POST(req: Request) {
     const parsed = landing.safeParse(body);
     if (!parsed.success) return new Response(null, { status: 400 });
     const actor = await ensureGuest();
-    const offer = experiment((await cookies()).get("ld_price")?.value);
+    const offer = experiment((await cookies()).get("sd_price")?.value);
     await db.transaction((tx) => capture(tx, actor.id, parsed.data, offer));
   } else if (z.string().uuid().safeParse(body?.job).success) {
     const job = await ownedJob(body.job);

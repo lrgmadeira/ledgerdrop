@@ -4,7 +4,7 @@ const config: NextConfig = {
   poweredByHeader: false,
   typedRoutes: true,
   async redirects() {
-    return [{ source: "/favicon.ico", destination: "/bancagrid.svg", permanent: true }];
+    return [{ source: "/favicon.ico", destination: "/saldodrop.svg", permanent: true }];
   },
   async headers() {
     return [{ source: "/(.*)", headers: [

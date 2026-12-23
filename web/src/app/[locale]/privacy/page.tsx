@@ -9,11 +9,11 @@ export async function generateMetadata({ params }: Props) {
   const { locale } = await params;
   if (!isLocale(locale)) notFound();
   return {
-    title: guidance[locale].privacy + " | BancaGrid",
+    title: guidance[locale].privacy + " | SaldoDrop",
     alternates: alternate(locale, "/privacy"),
     openGraph: {
-      title: guidance[locale].privacy + " | BancaGrid",
-      siteName: "BancaGrid",
+      title: guidance[locale].privacy + " | SaldoDrop",
+      siteName: "SaldoDrop",
       url: alternate(locale, "/privacy").canonical,
     },
   };
